@@ -1630,4 +1630,125 @@ body {
   border-radius: 4px;
 }
 
+/* Phase 14 Autonomous Agent Command Center Layout (#view-agents) */
+.agents-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.agent-card {
+  background: #0D1412;
+  border: 1px solid #20382C;
+  border-radius: 5px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agent-card.busy {
+  border-color: #00D9FF;
+}
+
+.agent-card.disabled {
+  opacity: 0.6;
+  border-color: #EF4444;
+}
+
+.agent-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.agent-card-top strong {
+  color: #E8F5ED;
+  font-size: 12.5px;
+}
+
+.agents-main-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 1050px) {
+  .agents-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.agents-box {
+  background: #080B0A;
+  border: 1px solid #20382C;
+  border-radius: 4px;
+  padding: 10px;
+  font-size: 11.5px;
+  color: #E8F5ED;
+}
+
+.agents-dag-canvas {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 10px;
+  background: #080B0A;
+  border: 1px solid #20382C;
+  border-radius: 4px;
+  min-height: 150px;
+}
+
+.agents-wave-col {
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agents-wave-hdr {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #00D9FF;
+  border-bottom: 1px solid #20382C;
+  padding-bottom: 4px;
+}
+
+.agents-dag-node {
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid #20382C;
+  background: #111B17;
+  font-size: 11px;
+}
+
+.agents-dag-node.status-COMPLETED { border-color: #39FF88; }
+.agents-dag-node.status-RUNNING, .agents-dag-node.status-VERIFYING { border-color: #00D9FF; }
+.agents-dag-node.status-WAITING_FOR_APPROVAL { border-color: #F59E0B; }
+.agents-dag-node.status-FAILED, .agents-dag-node.status-BLOCKED { border-color: #EF4444; }
+.agents-dag-node.status-CANCELLED { opacity: 0.55; }
+
+.agents-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 230px;
+  overflow-y: auto;
+}
+
+.agent-hist-item {
+  padding: 8px 10px;
+  background: #0D1412;
+  border: 1px solid #20382C;
+  border-radius: 4px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.agent-hist-item:hover {
+  border-color: #39FF88;
+}
+
+
 

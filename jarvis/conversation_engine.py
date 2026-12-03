@@ -87,6 +87,7 @@ class JarvisConversationEngine:
         tool_bridge: Optional[JarvisToolBridge] = None,
         central_router: Optional[CentralIntelligenceRouter] = None,
         short_term_memory: Optional[ShortTermMemory] = None,
+        autonomous_orchestrator: Optional[Any] = None,
     ) -> None:
         self.wake_detector = wake_detector or WakeWordDetector()
         self.biometrics = biometrics_engine or VoiceBiometricsEngine()
@@ -95,6 +96,7 @@ class JarvisConversationEngine:
         self.tools = tool_bridge or JarvisToolBridge()
         self.central_router = central_router or CentralIntelligenceRouter()
         self.short_term_memory = short_term_memory
+        self.autonomous_orchestrator = autonomous_orchestrator
         self._sessions: Dict[str, ConversationSession] = {}
 
     def get_or_create_session(self, user_id: str, session_id: Optional[str] = None) -> ConversationSession:
@@ -293,6 +295,75 @@ class JarvisConversationEngine:
             speed=speed,
         )
 
+    def _should_route_to_autonomous_orchestrator(self, query: str) -> bool:
+        """Detect complex multi-step objectives best handled by Phase 14 Multi-Agent Orchestrator."""
+        q = query.lower()
+        # Explicit multi-step triggers (English, Hindi, Hinglish)
+        triggers = (
+            "mera project check karo",
+            "project check karo",
+            "kya improve karna",
+            "prepare a complete",
+            "technical report",
+            "analyze my cybersecurity project",
+            "autonomous task",
+            "multi-agent",
+            "orchestrate",
+            "check my project and",
+            "audit the project",
+        )
+        return any(t in q for t in triggers)
+
+    def _run_autonomous_task_for_jarvis(self, session: ConversationSession, objective: str, language: str) -> Dict[str, Any]:
+        """Decompose, execute, and verify complex objective via Phase 14 AutonomousOrchestrator."""
+        orch = self.autonomous_orchestrator
+        task = orch.create_task(
+            objective=objective,
+            user_id=session.user_id,
+            session_id=session.session_id,
+            auto_execute=True,
+        )
+        t_dict = task.to_dict()
+        agents_list = ", ".join(sorted({s.assigned_agent for s in task.plan.subtasks}))
+        report = task.final_report or {}
+        highlights = report.get("highlights") or []
+        recs = report.get("recommendations") or []
+        ver = report.get("verified_by_review_agent", False)
+
+        if task.status == "WAITING_FOR_APPROVAL":
+            pending = orch.permissions.list_pending_approvals(task_id=task.task_id)
+            p_desc = pending[0]["action_summary"] if pending else "sensitive action"
+            reply_en = (
+                f"Objective understood: '{objective}'. Created plan {task.plan.plan_id} with agents [{agents_list}]. "
+                f"Execution paused cleanly for operator approval on: {p_desc} (task {task.task_id})."
+            )
+            reply_hi = (
+                f"Objective samajh liya: '{objective}'. Agents [{agents_list}] ke saath plan banaya gaya (task {task.task_id}). "
+                f"Yeh action approval maang raha hai: {p_desc}. Kripya approve karein."
+            )
+        else:
+            top_hi = " | ".join(highlights[:3])
+            top_rec = "; ".join(recs[:3]) if recs else "No urgent critical issues flagged in scanned modules."
+            reply_en = (
+                f"Objective understood: '{objective}'. Orchestrated task {task.task_id} across agents [{agents_list}]. "
+                f"Status: {task.status} (Review verified={ver}). "
+                f"Findings: {top_hi}. Recommendations: {top_rec}"
+            )
+            reply_hi = (
+                f"Maine aapka request samjha: '{objective}'. Task {task.task_id} agents [{agents_list}] ke through {task.status} hua "
+                f"(Verification={'PASS' if ver else 'FLAGGED'}). Findings: {top_hi}. Recommendations: {top_rec}"
+            )
+
+        return {
+            "task_id": task.task_id,
+            "status": task.status,
+            "agents_involved": sorted({s.assigned_agent for s in task.plan.subtasks}),
+            "plan": task.plan.to_dict(),
+            "final_report": report,
+            "reply": reply_hi if language in ("hi", "hinglish") else reply_en,
+            "requires_approval": task.status == "WAITING_FOR_APPROVAL",
+        }
+
     def _should_route_to_personal_ai(self, query: str) -> bool:
         """Distinguish host computer actions/telemetry vs cognitive/general intelligence queries."""
         routing = self.tools.controller.router.route_user_query(query)
@@ -339,7 +410,19 @@ class JarvisConversationEngine:
         intent_val = "GENERAL_CONVERSATION"
 
         try:
-            if self._should_route_to_personal_ai(resolved_query):
+            if self.autonomous_orchestrator is not None and self._should_route_to_autonomous_orchestrator(resolved_query):
+                auto_res = self._run_autonomous_task_for_jarvis(session, resolved_query, language)
+                tool_called = f"autonomous_orchestrator.{auto_res['task_id']}"
+                tool_status = auto_res["status"]
+                tool_result_payload = auto_res
+                requires_approval = bool(auto_res.get("requires_approval", False))
+                risk_tier = "MULTI_AGENT_ORCHESTRATION"
+                intent_val = "AUTONOMOUS_TASK"
+                engines_used = auto_res["agents_involved"]
+                session.last_tool_payload = auto_res
+                session.active_topic = "AUTONOMOUS_TASK"
+                response_text = auto_res["reply"]
+            elif self._should_route_to_personal_ai(resolved_query):
                 tool_res: ToolExecutionResult = self.tools.map_and_execute_tool(
                     user_id=session.user_id,
                     query=resolved_query,

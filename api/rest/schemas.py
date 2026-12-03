@@ -1476,3 +1476,48 @@ class JarvisToolExecuteRequest(BaseModel):
     session_id: Optional[str] = "default"
     ticket_id: Optional[str] = None
     confirmed: bool = False
+
+
+# =============================================================================
+# Phase 14 — Autonomous Multi-Agent Orchestration Schemas
+# =============================================================================
+
+class AutonomousPlanRequest(BaseModel):
+    """Request to decompose an objective into a validated execution plan (dry-run)."""
+    model_config = ConfigDict(extra="ignore")
+    objective: str = Field(..., min_length=1, max_length=2000)
+    autonomy_level: Optional[int] = Field(None, ge=0, le=4)
+    deadline_seconds: Optional[float] = Field(None, gt=1.0, le=600.0)
+    custom_steps: Optional[List[Dict[str, Any]]] = None
+
+
+class AutonomousTaskCreateRequest(BaseModel):
+    """Create (and optionally execute) an autonomous multi-agent task."""
+    model_config = ConfigDict(extra="ignore")
+    objective: str = Field(..., min_length=1, max_length=2000)
+    session_id: Optional[str] = None
+    autonomy_level: Optional[int] = Field(None, ge=0, le=4)
+    auto_execute: bool = False
+    custom_steps: Optional[List[Dict[str, Any]]] = None
+
+
+class AutonomousApprovalDecisionRequest(BaseModel):
+    """Approve or reject an action-bound Phase 14 checkpoint."""
+    model_config = ConfigDict(extra="ignore")
+    approved: bool
+    decided_by: Optional[str] = "operator"
+    reason: Optional[str] = None
+    resume_execution: bool = True
+
+
+class AutonomousAutonomyUpdateRequest(BaseModel):
+    """Configure active global autonomy level (0..4)."""
+    model_config = ConfigDict(extra="ignore")
+    autonomy_level: int = Field(..., ge=0, le=4)
+
+
+class AutonomousAgentToggleRequest(BaseModel):
+    """Enable or disable a specialized agent."""
+    model_config = ConfigDict(extra="ignore")
+    enabled: bool
+

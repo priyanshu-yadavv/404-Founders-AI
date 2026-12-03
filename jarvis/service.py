@@ -48,6 +48,7 @@ class JarvisService:
         db_manager: Optional[DatabaseManager] = None,
         personal_ai_controller: Optional[PersonalAIController] = None,
         central_router: Optional[CentralIntelligenceRouter] = None,
+        autonomous_orchestrator: Optional[Any] = None,
     ) -> None:
         self.db = db_manager or DatabaseManager.get_instance()
         self.pai_controller = personal_ai_controller or PersonalAIController()
@@ -55,6 +56,16 @@ class JarvisService:
         self.short_term_memory = ShortTermMemory(self.db)
         self.conversation_mgr = ConversationManager(self.db)
         self.activity_mgr = ActivityLogManager(self.db)
+
+        if autonomous_orchestrator is not None:
+            self.orchestrator = autonomous_orchestrator
+        else:
+            from agent.execution.orchestrator import AutonomousOrchestrator
+            self.orchestrator = AutonomousOrchestrator(
+                db_manager=self.db,
+                controller=self.pai_controller,
+                central_router=self.central_router,
+            )
 
         self.wake_detector = WakeWordDetector()
         self.biometrics = VoiceBiometricsEngine()
@@ -69,6 +80,7 @@ class JarvisService:
             tool_bridge=self.tool_bridge,
             central_router=self.central_router,
             short_term_memory=self.short_term_memory,
+            autonomous_orchestrator=self.orchestrator,
         )
         self.proactive_engine = ProactiveAssistanceEngine(
             system_info_provider=self.pai_controller.system_info,

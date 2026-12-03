@@ -338,6 +338,12 @@ Complete architectural specifications are maintained in [`docs/`](docs/):
 57. [**JARVIS Security & Permission Matrix**](docs/JARVIS_SECURITY.md): 5-tier `JarvisPermissionLevel` policy, auth enforcement, and kill-switch guarantees.
 58. [**JARVIS Troubleshooting Guide**](docs/JARVIS_TROUBLESHOOTING.md): Common mic, Web Speech/ASR, anti-spoofing, auth, and `SHUTDOWN` recovery steps.
 59. [**Phase 13 Final Implementation Report**](docs/PHASE_13_FINAL_REPORT.md): Complete verification results, benchmarks (`363 passed`), and architectural audit.
+60. [**Phase 14 Autonomous Agents Overview**](docs/PHASE_14_AUTONOMOUS_AGENTS.md): Goal planning, specialized agents, execution engine, and memory bridge.
+61. [**Multi-Agent Architecture**](docs/MULTI_AGENT_ARCHITECTURE.md): 7 specialized agents, shared CPU runtime, and DAG wave topology.
+62. [**Task Execution Engine**](docs/TASK_EXECUTION_ENGINE.md): State machine, SQLite `ON CONFLICT` persistence, bounded retries, and cancellation.
+63. [**Agent Security & Autonomy**](docs/AGENT_SECURITY.md): 5-tier `AutonomyLevel` (`0`–`4`), SHA-256 action-bound approvals, and kill switch.
+64. [**Autonomous Agent API**](docs/AGENT_API.md): REST endpoints (`/api/v1/agents*`), WebSocket `/ws/v1/agents`, and examples.
+65. [**Phase 14 Final Verification Report**](docs/PHASE_14_FINAL_REPORT.md): Complete test results, deliverables, startup commands, and limitations.
 
 ---
 
@@ -562,6 +568,7 @@ flowchart TD
 | **Phase 11** | API, Frontend & Deployment | **Completed (Warm Neutral UI + Scoped `#view-jarvis` Command Center; gRPC Contracts)** |
 | **Phase 12** | **Testing, Optimization & Release** | **Completed** |
 | **Phase 13** | **JARVIS-Style Conversational Assistant** | **Completed & Verified (33 Dedicated JARVIS/UI Tests; Experimental Voice Weights Boundary)** |
+| **Phase 14** | **Advanced Autonomous Agent & Multi-Agent Orchestration** | **Completed & Verified (7 Specialized Agents, DAG Planner, Action-Bound Approvals, `#view-agents` HUD)** |
 
 ---
 
@@ -621,8 +628,11 @@ Access the unified production environment at [http://localhost](http://localhost
 ### Automated Tests, Security & Benchmarking
 
 ```bash
-# Run complete automated test suite (363 tests) on CPU
+# Run complete automated test suite (Phase 01–14) on CPU
 PYTHONPATH="./.venv/lib/python3.14/site-packages:." .venv/bin/python -m pytest tests/ -v
+
+# Run Phase 14 autonomous agent & orchestration test suite
+PYTHONPATH="./.venv/lib/python3.14/site-packages:." .venv/bin/python -m pytest tests/jarvis/test_phase14_autonomous_agents.py -v
 
 # Run all Phase 13 JARVIS & UI verification suites (33 tests)
 PYTHONPATH="./.venv/lib/python3.14/site-packages:." .venv/bin/python -m pytest tests/jarvis/ -v

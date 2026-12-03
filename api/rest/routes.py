@@ -167,13 +167,18 @@ from api.rest.schemas import (
     JarvisStartStopRequest,
     JarvisWakeWordConfigRequest,
     JarvisToolExecuteRequest,
+    AutonomousPlanRequest,
+    AutonomousTaskCreateRequest,
+    AutonomousApprovalDecisionRequest,
+    AutonomousAutonomyUpdateRequest,
+    AutonomousAgentToggleRequest,
 )
 from core.conversation_manager import (
     ActivityLogManager,
     ConversationManager,
     UserSettingsManager,
 )
-from core.exceptions import SecurityViolationError
+from core.exceptions import PermissionDeniedError, SecurityViolationError
 from core.intelligence.central_router import CentralIntelligenceRouter
 from core.intelligence.neural_core import NeuralCore, NeuralCoreConfig
 from jarvis.models import JarvisState
@@ -245,6 +250,19 @@ def _get_jarvis_service(services: Dict[str, Any]):
         )
         services["jarvis_service"] = svc
     return svc
+
+
+def _get_orchestrator(services: Dict[str, Any]):
+    orch = services.get("autonomous_orchestrator")
+    if orch is None:
+        from agent.execution.orchestrator import AutonomousOrchestrator
+        orch = AutonomousOrchestrator.get_instance(
+            db_manager=services.get("db_manager"),
+            controller=services.get("personal_ai_controller"),
+            central_router=services.get("central_router"),
+        )
+        services["autonomous_orchestrator"] = orch
+    return orch
 
 
 def _get_current_user(
@@ -383,8 +401,8 @@ async def get_telemetry() -> TelemetryResponse:
 async def get_phase_status() -> PhaseStatusResponse:
     """Returns active project roadmap phase and completed milestones."""
     return PhaseStatusResponse(
-        current_phase="Phase 13 — JARVIS-Style Conversational Assistant",
-        current_phase_status="Integrated Prototype & Verification Ready",
+        current_phase="Phase 14 — Advanced Autonomous Agent & Multi-Agent Orchestration",
+        current_phase_status="Integrated Multi-Agent Orchestration & Execution Ready",
         completed_phases=[
             "Phase 01 — Environment & Hardware Assessment",
             "Phase 02 — Project Architecture & Workspace Design",
@@ -399,6 +417,7 @@ async def get_phase_status() -> PhaseStatusResponse:
             "Phase 11 — API, Frontend & Deployment",
             "Phase 12 — Testing, Optimization & Release",
             "Phase 13 — JARVIS-Style Conversational Assistant",
+            "Phase 14 — Advanced Autonomous Agent & Multi-Agent Orchestration",
         ],
         last_updated=datetime.now(timezone.utc).isoformat(),
     )
@@ -4137,6 +4156,287 @@ async def dismiss_proactive_alert(
     jarvis_svc = _get_jarvis_service(services)
     jarvis_svc.proactive_engine.dismiss_alert(alert_id)
     return {"status": "DISMISSED", "alert_id": alert_id}
+
+
+# =============================================================================
+# Phase 14 — Autonomous Agent & Multi-Agent Orchestration API
+# =============================================================================
+
+@router.get(
+    "/api/v1/agents",
+    tags=["Autonomous Agents"],
+    summary="List registered specialized agents, schemas, permissions, and live status",
+)
+async def list_autonomous_agents(
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    agents = orch.registry.list_agents()
+    return {"total": len(agents), "agents": agents}
+
+
+@router.post(
+    "/api/v1/agents/{agent_id}/toggle",
+    tags=["Autonomous Agents"],
+    summary="Enable or disable an autonomous agent cleanly",
+)
+async def toggle_autonomous_agent(
+    agent_id: str,
+    payload: AutonomousAgentToggleRequest,
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    try:
+        updated = orch.registry.set_enabled(agent_id, payload.enabled)
+        return {"status": "UPDATED", "agent": updated}
+    except KeyError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+
+
+@router.get(
+    "/api/v1/agents/orchestrator/status",
+    tags=["Autonomous Agents"],
+    summary="Inspect multi-agent orchestrator status, concurrency ceiling, and autonomy tier",
+)
+async def get_orchestrator_status(
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    return orch.get_status()
+
+
+@router.post(
+    "/api/v1/agents/autonomy",
+    tags=["Autonomous Agents"],
+    summary="Configure global active autonomy ceiling (LEVEL 0..4)",
+)
+async def update_autonomy_level(
+    payload: AutonomousAutonomyUpdateRequest,
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    try:
+        lvl = orch.permissions.set_autonomy_level(payload.autonomy_level)
+        return {"status": "UPDATED", "autonomy_level": lvl}
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post(
+    "/api/v1/agents/tasks/plan",
+    tags=["Autonomous Agents"],
+    summary="Generate and validate a dependency execution plan without executing tasks",
+)
+async def create_autonomous_plan(
+    payload: AutonomousPlanRequest,
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    try:
+        plan = orch.propose_plan(
+            objective=payload.objective,
+            autonomy_level=payload.autonomy_level,
+            custom_steps=payload.custom_steps,
+            deadline_seconds=payload.deadline_seconds,
+        )
+        return plan.to_dict()
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post(
+    "/api/v1/agents/tasks",
+    tags=["Autonomous Agents"],
+    summary="Create (and optionally execute) an autonomous multi-agent task",
+)
+async def create_autonomous_task(
+    payload: AutonomousTaskCreateRequest,
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    try:
+        task = orch.create_task(
+            objective=payload.objective,
+            user_id=current_user.id,
+            session_id=payload.session_id,
+            autonomy_level=payload.autonomy_level,
+            custom_steps=payload.custom_steps,
+            auto_execute=payload.auto_execute,
+        )
+        return task.to_dict()
+    except (PermissionDeniedError, SecurityViolationError) as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.get(
+    "/api/v1/agents/tasks",
+    tags=["Autonomous Agents"],
+    summary="List persisted autonomous tasks and execution history",
+)
+async def list_autonomous_tasks(
+    limit: int = Query(50, ge=1, le=200),
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    tasks = orch.list_tasks(limit=limit)
+    return {"total": len(tasks), "tasks": tasks}
+
+
+@router.get(
+    "/api/v1/agents/tasks/{task_id}",
+    tags=["Autonomous Agents"],
+    summary="Retrieve full autonomous task record, DAG subtasks, and verification report",
+)
+async def get_autonomous_task(
+    task_id: str,
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    task = orch.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Task '{task_id}' not found.")
+    return task.to_dict()
+
+
+@router.post(
+    "/api/v1/agents/tasks/{task_id}/execute",
+    tags=["Autonomous Agents"],
+    summary="Execute a planned/created autonomous task respecting autonomy & approval gates",
+)
+async def execute_autonomous_task(
+    task_id: str,
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    try:
+        task = orch.execute_task(task_id)
+        return task.to_dict()
+    except KeyError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except (PermissionDeniedError, SecurityViolationError) as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+
+
+@router.post(
+    "/api/v1/agents/tasks/{task_id}/cancel",
+    tags=["Autonomous Agents"],
+    summary="Cancel an active or queued autonomous task safely",
+)
+async def cancel_autonomous_task(
+    task_id: str,
+    reason: Optional[str] = Query("Cancelled by operator"),
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    try:
+        task = orch.cancel_task(task_id, reason=reason or "Cancelled by operator")
+        return task.to_dict()
+    except KeyError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+
+
+@router.get(
+    "/api/v1/agents/approvals/pending",
+    tags=["Autonomous Agents"],
+    summary="List pending action-bound human approval checkpoints for Phase 14 tasks",
+)
+async def list_pending_agent_approvals(
+    task_id: Optional[str] = None,
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    items = orch.permissions.list_pending_approvals(task_id=task_id)
+    return {"total": len(items), "approvals": items}
+
+
+@router.post(
+    "/api/v1/agents/tasks/{task_id}/approvals/{approval_id}/decision",
+    tags=["Autonomous Agents"],
+    summary="Approve or reject an exact action-bound subtask checkpoint",
+)
+async def decide_autonomous_approval(
+    task_id: str,
+    approval_id: str,
+    payload: AutonomousApprovalDecisionRequest,
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    try:
+        return orch.decide_task_approval(
+            task_id=task_id,
+            approval_id=approval_id,
+            approved=payload.approved,
+            decided_by=payload.decided_by or current_user.username,
+            reason=payload.reason,
+            resume_execution=payload.resume_execution,
+        )
+    except KeyError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except SecurityViolationError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+
+
+@router.get(
+    "/api/v1/agents/tasks/{task_id}/logs",
+    tags=["Autonomous Agents"],
+    summary="Retrieve typed inter-agent protocol messages and trace events for a task",
+)
+async def get_autonomous_task_logs(
+    task_id: str,
+    limit: int = Query(100, ge=1, le=500),
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    if not orch.get_task(task_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Task '{task_id}' not found.")
+    msgs = orch.get_task_messages(task_id=task_id, limit=limit)
+    return {"task_id": task_id, "total": len(msgs), "messages": msgs}
+
+
+@router.post(
+    "/api/v1/agents/emergency-stop",
+    tags=["Autonomous Agents"],
+    summary="Activate global multi-agent emergency kill switch",
+)
+async def agents_emergency_stop(
+    req: EmergencyShutdownRequest = EmergencyShutdownRequest(),
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    return orch.emergency_stop(
+        triggered_by=req.triggered_by or current_user.username,
+        reason=req.reason,
+    )
+
+
+@router.post(
+    "/api/v1/agents/emergency-reset",
+    tags=["Autonomous Agents"],
+    summary="Clear emergency stop state for autonomous multi-agent execution",
+)
+async def agents_emergency_reset(
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    orch = _get_orchestrator(services)
+    return orch.emergency_reset(authorized_by=current_user.username)
+
 
 
 

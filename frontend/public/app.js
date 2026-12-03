@@ -125,6 +125,10 @@ const viewMetadata = {
     title: 'JARVIS Conversational Voice Assistant',
     subtitle: 'Real-time voice intelligence, speaker verification, natural speech synthesis, and proactive system guardian'
   },
+  agents: {
+    title: 'Autonomous Multi-Agent Command Center',
+    subtitle: 'Goal decomposition, parallel/dependency DAG scheduling, approval checkpoints, and ReviewAgent verification'
+  },
   activity: {
     title: 'Task & Activity Ledger',
     subtitle: 'Unified operational audit across neural routing, Personal AI, memory, and security'
@@ -238,6 +242,8 @@ function switchView(viewKey) {
     fetchSettings();
   } else if (viewKey === 'jarvis') {
     initJarvisView();
+  } else if (viewKey === 'agents') {
+    initAgentsView();
   }
 }
 
@@ -3075,8 +3081,15 @@ async function fetchJarvisLiveTelemetry() {
       const disk = document.getElementById('jarvisDiskMeter');
       const batt = document.getElementById('jarvisBatteryMeter');
 
-      if (cpu && s.cpu) cpu.textContent = `${Number(s.cpu.utilization_percent).toFixed(1)}%`;
-      if (ram && s.memory) ram.textContent = `${Number(s.memory.percent).toFixed(1)}% (${Number(s.memory.used_gb).toFixed(1)}G)`;
+      if (cpu && s.cpu) {
+        const cpuPct = s.cpu.usage_percent_overall !== undefined ? s.cpu.usage_percent_overall : s.cpu.utilization_percent;
+        cpu.textContent = `${Number(cpuPct || 0).toFixed(1)}%`;
+      }
+      if (ram && s.memory) {
+        const ramPct = s.memory.percent_used_ram !== undefined ? s.memory.percent_used_ram : s.memory.percent;
+        const ramUsedG = s.memory.used_ram_mb !== undefined ? (Number(s.memory.used_ram_mb) / 1024) : Number(s.memory.used_gb || 0);
+        ram.textContent = `${Number(ramPct || 0).toFixed(1)}% (${ramUsedG.toFixed(1)}G)`;
+      }
       if (disk) {
         const rootStorage = Array.isArray(s.storage) && s.storage.length > 0 ? s.storage[0] : null;
         disk.textContent = rootStorage ? `${Number(rootStorage.free_gb).toFixed(1)} GB free` : 'N/A';
@@ -3732,5 +3745,441 @@ function bytesToBase64(bytes) {
   }
   return window.btoa(binary);
 }
+
+// -------------------------------------------------------------------------
+// Phase 14 — Autonomous Multi-Agent Command Center Client Implementation
+// -------------------------------------------------------------------------
+
+let agentsWs = null;
+let agentsBound = false;
+let activeAutonomousTaskId = null;
+
+async function initAgentsView() {
+  bindAgentCommandCenterHandlers();
+  connectAgentsWebSocket();
+  await Promise.all([
+    fetchAutonomousStatusAndAgents(),
+    fetchAutonomousTaskHistory(),
+    fetchPendingAgentApprovals(),
+  ]);
+}
+
+function bindAgentCommandCenterHandlers() {
+  if (agentsBound) return;
+  agentsBound = true;
+
+  const btnSetAuto = document.getElementById('btnSetAgentAutonomy');
+  const btnStop = document.getElementById('btnAgentsEmergencyStop');
+  const btnReset = document.getElementById('btnAgentsEmergencyReset');
+  const btnRefreshAg = document.getElementById('btnRefreshAgents');
+  const btnPlan = document.getElementById('btnAgentProposePlan');
+  const btnExec = document.getElementById('btnAgentCreateExecute');
+  const btnCancel = document.getElementById('btnAgentCancelActive');
+  const btnLogs = document.getElementById('btnRefreshAgentLogs');
+  const btnHist = document.getElementById('btnRefreshAgentHistory');
+
+  if (btnSetAuto) btnSetAuto.addEventListener('click', updateGlobalAutonomyLevel);
+  if (btnStop) btnStop.addEventListener('click', triggerAgentsEmergencyStop);
+  if (btnReset) btnReset.addEventListener('click', resetAgentsEmergencyStop);
+  if (btnRefreshAg) btnRefreshAg.addEventListener('click', fetchAutonomousStatusAndAgents);
+  if (btnPlan) btnPlan.addEventListener('click', proposeAutonomousPlanOnly);
+  if (btnExec) btnExec.addEventListener('click', createAndExecuteAutonomousTask);
+  if (btnCancel) btnCancel.addEventListener('click', cancelSelectedAutonomousTask);
+  if (btnLogs) btnLogs.addEventListener('click', () => activeAutonomousTaskId && fetchAutonomousTaskLogs(activeAutonomousTaskId));
+  if (btnHist) btnHist.addEventListener('click', fetchAutonomousTaskHistory);
+}
+
+function connectAgentsWebSocket() {
+  if (agentsWs && (agentsWs.readyState === WebSocket.OPEN || agentsWs.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+  const wsTxt = document.getElementById('agentsWsText');
+  const wsDot = document.getElementById('agentsWsDot');
+  try {
+    const base = API_BASE || window.location.origin;
+    const wsBase = base.replace(/^http/i, 'ws');
+    const tok = authToken ? `?token=${encodeURIComponent(authToken)}` : '';
+    agentsWs = new WebSocket(`${wsBase}/ws/v1/agents${tok}`);
+    agentsWs.onopen = () => {
+      if (wsTxt) wsTxt.textContent = 'LINK: WS ONLINE';
+      if (wsDot) { wsDot.classList.remove('alert'); wsDot.classList.add('cyan'); }
+    };
+    agentsWs.onmessage = (ev) => {
+      try {
+        const evt = JSON.parse(ev.data);
+        if (evt.type === 'agent_message') {
+          appendAgentTerminalLine(`[${evt.trace_id || ''}] ${evt.sender_agent} -> ${evt.recipient_agent} [${evt.message_type}]: ${JSON.stringify(evt.payload)}`);
+        } else if (evt.type === 'task_updated' || evt.type === 'subtask_updated' || evt.type === 'task_completed') {
+          if (evt.task_id && evt.task_id === activeAutonomousTaskId) {
+            loadAutonomousTaskDetail(evt.task_id);
+          }
+          fetchAutonomousTaskHistory();
+          fetchAutonomousStatusAndAgents();
+          fetchPendingAgentApprovals();
+        }
+      } catch (e) {}
+    };
+    agentsWs.onclose = () => {
+      if (wsTxt) wsTxt.textContent = 'LINK: REST SYNC';
+      if (wsDot) wsDot.classList.add('alert');
+    };
+  } catch (e) {}
+}
+
+function appendAgentTerminalLine(line, cls = '') {
+  const term = document.getElementById('agentActivityTerminal');
+  if (!term) return;
+  const div = document.createElement('div');
+  div.className = `jcc-term-line ${cls}`;
+  const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  div.textContent = `[${ts}] ${line}`;
+  term.appendChild(div);
+  term.scrollTop = term.scrollHeight;
+}
+
+async function fetchAutonomousStatusAndAgents() {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/agents/orchestrator/status`, { headers: getAuthHeaders() });
+    if (!res.ok) return;
+    const st = await res.json();
+
+    const stateEl = document.getElementById('agentsOrchState');
+    const dotEl = document.getElementById('agentsOrchDot');
+    const concEl = document.getElementById('agentsConcurrencyText');
+    const selAuto = document.getElementById('selAgentAutonomyLevel');
+
+    if (stateEl) stateEl.textContent = st.emergency_shutdown ? 'EMERGENCY STOP' : `ACTIVE (${st.active_tasks_count} running)`;
+    if (dotEl) {
+      dotEl.classList.toggle('alert', Boolean(st.emergency_shutdown));
+    }
+    if (concEl) concEl.textContent = `WORKERS: ${st.max_concurrent_agents} CPU • TASKS: ${st.total_tasks}`;
+    if (selAuto && st.active_autonomy_level !== undefined) selAuto.value = String(st.active_autonomy_level);
+
+    renderAgentsOverview(st.agents || []);
+  } catch (e) {}
+}
+
+function renderAgentsOverview(agents) {
+  const grid = document.getElementById('agentsOverviewGrid');
+  if (!grid) return;
+  if (!agents.length) {
+    grid.innerHTML = '<div class="jcc-sub-info">No agents registered.</div>';
+    return;
+  }
+  grid.innerHTML = agents.map(a => {
+    const statusCls = a.enabled ? (a.status === 'BUSY' ? 'busy' : '') : 'disabled';
+    return `
+      <div class="agent-card ${statusCls}">
+        <div class="agent-card-top">
+          <strong>${escapeHtml(a.name)}</strong>
+          <span class="jcc-tag">${escapeHtml(a.status)}</span>
+        </div>
+        <div style="font-size: 11px; color: #00D9FF;">${escapeHtml(a.role)}</div>
+        <div style="font-size: 11px; color: #82958A;">Runs: ${a.total_runs} • Max Tier: L${a.max_autonomy_level}${a.current_task_id ? ` • Subtask: ${escapeHtml(a.current_task_id)}` : ''}</div>
+        <button class="jcc-btn ${a.enabled ? 'jcc-btn-warn' : 'jcc-btn-neon'}" onclick="toggleAgentEnabled('${escapeHtml(a.agent_id)}', ${!a.enabled})">
+          ${a.enabled ? 'DISABLE' : 'ENABLE'}
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+window.toggleAgentEnabled = async function(agentId, nextEnabled) {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/agents/${encodeURIComponent(agentId)}/toggle`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ enabled: nextEnabled }),
+    });
+    if (res.ok) {
+      showToast(`Agent ${agentId} ${nextEnabled ? 'enabled' : 'disabled'}.`);
+      await fetchAutonomousStatusAndAgents();
+    }
+  } catch (e) {}
+};
+
+async function updateGlobalAutonomyLevel() {
+  const sel = document.getElementById('selAgentAutonomyLevel');
+  if (!sel) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/agents/autonomy`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ autonomy_level: parseInt(sel.value, 10) }),
+    });
+    if (res.ok) {
+      showToast(`Global Autonomy Level set to LEVEL ${sel.value}.`);
+      await fetchAutonomousStatusAndAgents();
+    }
+  } catch (e) {}
+}
+
+async function proposeAutonomousPlanOnly() {
+  const txt = document.getElementById('txtAgentObjective');
+  const lvlSel = document.getElementById('selAgentTaskAutonomy');
+  const objective = txt ? txt.value.trim() : '';
+  if (!objective) {
+    showToast('Please enter an objective first.');
+    return;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/agents/tasks/plan`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        objective,
+        autonomy_level: lvlSel && lvlSel.value !== '' ? parseInt(lvlSel.value, 10) : null,
+      }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const plan = await res.json();
+    const box = document.getElementById('agentPlanPreview');
+    if (box) {
+      box.innerHTML = `<div><strong>[${escapeHtml(plan.plan_state)}] ${escapeHtml(plan.summary)}</strong></div>
+        <div style="margin-top:6px; color:#82958A;">Est CPU: ${escapeHtml(plan.estimated_cpu_load)} | RAM: ~${plan.estimated_ram_mb} MB | Duration: ~${plan.estimated_duration_seconds}s</div>`;
+    }
+    renderExecutionGraph(plan);
+    appendAgentTerminalLine(`Proposed DAG ${plan.plan_id} (${plan.subtasks.length} steps across ${plan.parallel_waves.length} waves)`, 'cyan');
+  } catch (err) {
+    showToast(`Plan generation failed: ${err.message}`);
+  }
+}
+
+async function createAndExecuteAutonomousTask() {
+  const txt = document.getElementById('txtAgentObjective');
+  const lvlSel = document.getElementById('selAgentTaskAutonomy');
+  const objective = txt ? txt.value.trim() : '';
+  if (!objective) {
+    showToast('Please enter an objective first.');
+    return;
+  }
+  appendAgentTerminalLine(`Launching autonomous task: "${objective}"...`, 'cyan');
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/agents/tasks`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        objective,
+        autonomy_level: lvlSel && lvlSel.value !== '' ? parseInt(lvlSel.value, 10) : null,
+        auto_execute: true,
+      }),
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.detail || `HTTP ${res.status}`);
+    }
+    const task = await res.json();
+    applyLoadedTaskToUI(task);
+    await Promise.all([fetchAutonomousTaskHistory(), fetchPendingAgentApprovals(), fetchAutonomousStatusAndAgents()]);
+  } catch (err) {
+    appendAgentTerminalLine(`Task launch blocked/failed: ${err.message}`, 'err');
+    showToast(`Execution error: ${err.message}`);
+  }
+}
+
+function applyLoadedTaskToUI(task) {
+  activeAutonomousTaskId = task.task_id;
+  const badge = document.getElementById('agentActiveTaskIdBadge');
+  const cancelBtn = document.getElementById('btnAgentCancelActive');
+  if (badge) badge.textContent = `${task.task_id} [${task.status}]`;
+  if (cancelBtn) cancelBtn.disabled = ['COMPLETED', 'FAILED', 'CANCELLED'].includes(task.status);
+
+  const preview = document.getElementById('agentPlanPreview');
+  if (preview && task.plan) {
+    preview.innerHTML = `<div><strong>[${escapeHtml(task.plan.plan_state)}]</strong> ${escapeHtml(task.objective)}</div>
+      <div style="margin-top:4px; color:#82958A;">Status: <strong style="color:#39FF88;">${escapeHtml(task.status)}</strong> | Trace: ${escapeHtml(task.trace_id)}</div>`;
+  }
+  if (task.plan) renderExecutionGraph(task.plan);
+
+  const reportEl = document.getElementById('agentSelectedReport');
+  if (reportEl) {
+    if (task.final_report) {
+      const r = task.final_report;
+      reportEl.innerHTML = `
+        <div><strong>EXECUTIVE SUMMARY:</strong> ${escapeHtml(r.executive_summary || '')}</div>
+        <div style="margin-top:4px; color:#00D9FF;">Verified by ReviewAgent: <strong>${r.verified_by_review_agent ? 'YES' : 'NO'}</strong> | Evidence items: ${r.evidence_count || 0}</div>
+        ${(r.highlights || []).map(h => `<div style="margin-top:3px;">• ${escapeHtml(h)}</div>`).join('')}
+        ${(r.recommendations || []).length ? `<div style="margin-top:6px; color:#39FF88;"><strong>Recommendations:</strong> ${(r.recommendations || []).map(escapeHtml).join(' | ')}</div>` : ''}
+      `;
+    } else if (task.error_message) {
+      reportEl.innerHTML = `<div style="color:#FCA5A5;">${escapeHtml(task.error_message)}</div>`;
+    } else {
+      reportEl.textContent = `Task ${task.task_id} state: ${task.status}`;
+    }
+  }
+  fetchAutonomousTaskLogs(task.task_id);
+}
+
+function renderExecutionGraph(plan) {
+  const canvas = document.getElementById('agentExecutionGraph');
+  if (!canvas || !plan || !Array.isArray(plan.subtasks)) return;
+  const subMap = {};
+  plan.subtasks.forEach(s => { subMap[s.subtask_id] = s; });
+  const waves = Array.isArray(plan.parallel_waves) ? plan.parallel_waves : [plan.subtasks.map(s => s.subtask_id)];
+
+  canvas.innerHTML = waves.map((waveIds, wIdx) => `
+    <div class="agents-wave-col">
+      <div class="agents-wave-hdr">WAVE ${wIdx + 1} (${waveIds.length > 1 ? 'PARALLEL' : 'STEP'})</div>
+      ${waveIds.map(sid => {
+        const s = subMap[sid];
+        if (!s) return '';
+        return `
+          <div class="agents-dag-node status-${escapeHtml(s.status)}">
+            <div><strong>${escapeHtml(s.subtask_id)}: ${escapeHtml(s.title)}</strong></div>
+            <div style="color:#00D9FF; margin-top:2px;">Agent: ${escapeHtml(s.assigned_agent)}</div>
+            <div style="color:#82958A; margin-top:2px;">Status: ${escapeHtml(s.status)}</div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `).join('');
+}
+
+async function loadAutonomousTaskDetail(taskId) {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/agents/tasks/${encodeURIComponent(taskId)}`, { headers: getAuthHeaders() });
+    if (res.ok) {
+      const task = await res.json();
+      applyLoadedTaskToUI(task);
+    }
+  } catch (e) {}
+}
+
+async function fetchAutonomousTaskLogs(taskId) {
+  const term = document.getElementById('agentActivityTerminal');
+  if (!term || !taskId) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/agents/tasks/${encodeURIComponent(taskId)}/logs`, { headers: getAuthHeaders() });
+    if (!res.ok) return;
+    const data = await res.json();
+    const msgs = data.messages || [];
+    if (!msgs.length) {
+      term.innerHTML = `<div class="jcc-term-line">[TRACE] No protocol messages recorded for ${escapeHtml(taskId)} yet.</div>`;
+      return;
+    }
+    term.innerHTML = msgs.map(m => {
+      const ts = (m.timestamp || '').slice(11, 19);
+      const cls = m.message_type === 'ERROR' ? 'err' : m.message_type === 'APPROVAL_REQUEST' ? 'warn' : 'cyan';
+      return `<div class="jcc-term-line ${cls}">[${escapeHtml(ts)}] ${escapeHtml(m.sender_agent)} &rarr; ${escapeHtml(m.recipient_agent)} [${escapeHtml(m.message_type)}] ${escapeHtml(JSON.stringify(m.payload))}</div>`;
+    }).join('');
+    term.scrollTop = term.scrollHeight;
+  } catch (e) {}
+}
+
+async function fetchPendingAgentApprovals() {
+  const box = document.getElementById('agentPendingApprovals');
+  if (!box) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/agents/approvals/pending`, { headers: getAuthHeaders() });
+    if (!res.ok) return;
+    const data = await res.json();
+    const items = data.approvals || [];
+    if (!items.length) {
+      box.textContent = 'No pending action-bound checkpoints.';
+      return;
+    }
+    box.innerHTML = items.map(a => `
+      <div style="padding:8px; border:1px solid #F59E0B; border-radius:4px; margin-bottom:6px; background:rgba(245,158,11,0.08);">
+        <div><strong>${escapeHtml(a.approval_id)}</strong> (${escapeHtml(a.agent_id)}) &bull; ${escapeHtml(a.action_summary)}</div>
+        <div style="color:#82958A; font-size:10px; margin:3px 0;">Hash: ${escapeHtml((a.action_hash || '').slice(0, 16))}...</div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <button class="jcc-btn jcc-btn-neon" onclick="decideAgentApproval('${escapeHtml(a.task_id)}', '${escapeHtml(a.approval_id)}', true)">APPROVE &amp; RESUME</button>
+          <button class="jcc-btn jcc-btn-danger" onclick="decideAgentApproval('${escapeHtml(a.task_id)}', '${escapeHtml(a.approval_id)}', false)">REJECT</button>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) {}
+}
+
+window.decideAgentApproval = async function(taskId, approvalId, approved) {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/agents/tasks/${encodeURIComponent(taskId)}/approvals/${encodeURIComponent(approvalId)}/decision`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        approved,
+        decided_by: 'operator_ui',
+        reason: approved ? 'Approved via Agent Command Center' : 'Rejected via Agent Command Center',
+        resume_execution: true,
+      }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const out = await res.json();
+    if (out.task) applyLoadedTaskToUI(out.task);
+    await Promise.all([fetchPendingAgentApprovals(), fetchAutonomousTaskHistory(), fetchAutonomousStatusAndAgents()]);
+  } catch (err) {
+    showToast(`Approval decision failed: ${err.message}`);
+  }
+};
+
+async function cancelSelectedAutonomousTask() {
+  if (!activeAutonomousTaskId) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/agents/tasks/${encodeURIComponent(activeAutonomousTaskId)}/cancel`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+    });
+    if (res.ok) {
+      const t = await res.json();
+      applyLoadedTaskToUI(t);
+      await fetchAutonomousTaskHistory();
+    }
+  } catch (e) {}
+}
+
+async function fetchAutonomousTaskHistory() {
+  const list = document.getElementById('agentTaskHistoryList');
+  if (!list) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/agents/tasks?limit=25`, { headers: getAuthHeaders() });
+    if (!res.ok) return;
+    const data = await res.json();
+    const tasks = data.tasks || [];
+    if (!tasks.length) {
+      list.innerHTML = '<div class="jcc-sub-info">No persisted autonomous tasks yet.</div>';
+      return;
+    }
+    list.innerHTML = tasks.map(t => `
+      <div class="agent-hist-item" onclick="loadAutonomousTaskDetail('${escapeHtml(t.task_id)}')">
+        <div style="display:flex; justify-content:space-between; gap:8px;">
+          <strong>${escapeHtml(t.task_id)}</strong>
+          <span class="jcc-tag">${escapeHtml(t.status)}</span>
+        </div>
+        <div style="color:#E8F5ED; margin-top:3px;">${escapeHtml(t.objective)}</div>
+        <div style="color:#82958A; font-size:10px; margin-top:2px;">Steps: ${t.plan && t.plan.subtasks ? t.plan.subtasks.length : 0} | Autonomy L${t.autonomy_level}</div>
+      </div>
+    `).join('');
+  } catch (e) {}
+}
+
+async function triggerAgentsEmergencyStop() {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/agents/emergency-stop`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ triggered_by: 'operator_hud', reason: 'Agent Command Center Emergency Stop' }),
+    });
+    if (res.ok) {
+      appendAgentTerminalLine('GLOBAL EMERGENCY STOP TRIGGERED — ALL AGENTS HALTED.', 'err');
+      showToast('Emergency Stop activated across all autonomous agents.');
+      await Promise.all([fetchAutonomousStatusAndAgents(), fetchAutonomousTaskHistory()]);
+    }
+  } catch (e) {}
+}
+
+async function resetAgentsEmergencyStop() {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/agents/emergency-reset`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+    });
+    if (res.ok) {
+      appendAgentTerminalLine('Emergency stop reset by operator. Orchestrator ready.', 'cyan');
+      showToast('Emergency Stop cleared.');
+      await fetchAutonomousStatusAndAgents();
+    }
+  } catch (e) {}
+}
+
 
 

@@ -53,8 +53,8 @@ def test_phase_status_endpoint(client: TestClient) -> None:
     res = client.get("/api/v1/phases/status")
     assert res.status_code == 200
     data = res.json()
-    assert "Phase 13" in data["current_phase"]
-    assert len(data["completed_phases"]) >= 12
+    assert "Phase 14" in data["current_phase"]
+    assert len(data["completed_phases"]) >= 13
 
 
 def test_tokenizer_encode_and_decode(client: TestClient) -> None:

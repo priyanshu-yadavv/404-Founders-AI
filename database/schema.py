@@ -285,6 +285,114 @@ MIGRATIONS: List[Tuple[int, str, str]] = [
         CREATE INDEX IF NOT EXISTS idx_voice_audit_user ON voice_audit_log(user_id, timestamp);
         """
     ),
+    (
+        4,
+        "Phase 14 Autonomous Multi-Agent Orchestration & Task Execution Schema",
+        """
+        -- Registered autonomous agents and live operational metadata
+        CREATE TABLE IF NOT EXISTS autonomous_agents (
+            agent_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            role TEXT NOT NULL,
+            description TEXT NOT NULL,
+            status TEXT DEFAULT 'IDLE',
+            enabled INTEGER DEFAULT 1,
+            max_autonomy_level INTEGER DEFAULT 2,
+            permissions_json TEXT NOT NULL,
+            limits_json TEXT NOT NULL,
+            total_runs INTEGER DEFAULT 0,
+            current_task_id TEXT,
+            last_active_at TEXT
+        );
+
+        -- Persistent autonomous task goals and overall execution state
+        CREATE TABLE IF NOT EXISTS autonomous_tasks (
+            task_id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            session_id TEXT,
+            objective TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'CREATED',
+            autonomy_level INTEGER NOT NULL DEFAULT 2,
+            requires_approval INTEGER DEFAULT 0,
+            plan_json TEXT NOT NULL,
+            dependencies_json TEXT,
+            final_report_json TEXT,
+            verification_json TEXT,
+            error_message TEXT,
+            retry_count INTEGER DEFAULT 0,
+            trace_id TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            started_at TEXT,
+            completed_at TEXT,
+            updated_at TEXT NOT NULL
+        );
+
+        -- Individual DAG subtasks inside an autonomous task
+        CREATE TABLE IF NOT EXISTS autonomous_subtasks (
+            subtask_id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            assigned_agent TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'CREATED',
+            dependencies_json TEXT NOT NULL,
+            autonomy_level INTEGER NOT NULL DEFAULT 1,
+            requires_approval INTEGER DEFAULT 0,
+            approval_id TEXT,
+            input_json TEXT,
+            output_json TEXT,
+            error_message TEXT,
+            retry_count INTEGER DEFAULT 0,
+            max_retries INTEGER DEFAULT 1,
+            timeout_seconds REAL DEFAULT 25.0,
+            started_at TEXT,
+            completed_at TEXT,
+            FOREIGN KEY (task_id) REFERENCES autonomous_tasks(task_id) ON DELETE CASCADE
+        );
+
+        -- Typed inter-agent communication log and untrusted payload quarantine tracking
+        CREATE TABLE IF NOT EXISTS autonomous_messages (
+            message_id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL,
+            subtask_id TEXT,
+            sender_agent TEXT NOT NULL,
+            recipient_agent TEXT NOT NULL,
+            message_type TEXT NOT NULL,
+            trace_id TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            is_untrusted INTEGER DEFAULT 0,
+            validated INTEGER DEFAULT 1,
+            timestamp TEXT NOT NULL,
+            FOREIGN KEY (task_id) REFERENCES autonomous_tasks(task_id) ON DELETE CASCADE
+        );
+
+        -- Action-bound approval checkpoints with hash integrity
+        CREATE TABLE IF NOT EXISTS autonomous_approvals (
+            approval_id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL,
+            subtask_id TEXT NOT NULL,
+            agent_id TEXT NOT NULL,
+            action_summary TEXT NOT NULL,
+            action_hash TEXT NOT NULL,
+            autonomy_level INTEGER NOT NULL,
+            parameters_json TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'PENDING',
+            decided_by TEXT,
+            decision_reason TEXT,
+            ticket_id TEXT,
+            audit_chain_hash TEXT,
+            created_at TEXT NOT NULL,
+            decided_at TEXT,
+            FOREIGN KEY (task_id) REFERENCES autonomous_tasks(task_id) ON DELETE CASCADE
+        );
+
+        -- Indexes for autonomous orchestration queries
+        CREATE INDEX IF NOT EXISTS idx_auto_tasks_status ON autonomous_tasks(status, created_at);
+        CREATE INDEX IF NOT EXISTS idx_auto_subtasks_task ON autonomous_subtasks(task_id, status);
+        CREATE INDEX IF NOT EXISTS idx_auto_msgs_task ON autonomous_messages(task_id, timestamp);
+        CREATE INDEX IF NOT EXISTS idx_auto_approvals_task ON autonomous_approvals(task_id, status);
+        """
+    ),
 ]
 
 

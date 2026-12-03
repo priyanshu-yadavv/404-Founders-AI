@@ -43,6 +43,7 @@ from security.auth import AuthManager
 from tokenizer import CustomBPETokenizer
 from api.websocket.handler import handle_websocket_session
 from api.websocket.jarvis_handler import handle_jarvis_websocket_session
+from api.websocket.agent_handler import handle_agent_websocket_session
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -109,12 +110,23 @@ def initialize_runtime_services() -> Dict[str, Any]:
     settings_mgr = UserSettingsManager(db_mgr)
     activity_mgr = ActivityLogManager(db_mgr)
 
-    # Phase 13 — JARVIS Conversational Assistant
+    # Phase 14 — Autonomous Multi-Agent Orchestration Engine
+    from agent.execution.orchestrator import AutonomousOrchestrator
+    orchestrator = AutonomousOrchestrator(
+        db_manager=db_mgr,
+        controller=personal_ai_ctrl,
+        central_router=central_router,
+    )
+
+    # Phase 13 — JARVIS Conversational Assistant (with Phase 14 orchestrator bridge)
     from jarvis.service import JarvisService
     jarvis_svc = JarvisService.get_instance(
         db_manager=db_mgr,
         personal_ai_controller=personal_ai_ctrl,
+        central_router=central_router,
     )
+    jarvis_svc.orchestrator = orchestrator
+    jarvis_svc.conversation_engine.autonomous_orchestrator = orchestrator
 
     return {
         "tokenizer": tokenizer,
@@ -140,6 +152,7 @@ def initialize_runtime_services() -> Dict[str, Any]:
         "settings_manager": settings_mgr,
         "activity_manager": activity_mgr,
         "personal_ai_controller": personal_ai_ctrl,
+        "autonomous_orchestrator": orchestrator,
         "jarvis_service": jarvis_svc,
         "agent_runtime": personal_ai_ctrl.runtime,
         "approval_manager": personal_ai_ctrl.approval_mgr,
@@ -211,6 +224,12 @@ def create_app(
         if not hasattr(app.state, "services") or not app.state.services:
             app.state.services = initialize_runtime_services()
         await handle_jarvis_websocket_session(websocket, app.state.services)
+
+    @app.websocket("/ws/v1/agents")
+    async def websocket_agents_endpoint(websocket: WebSocket) -> None:
+        if not hasattr(app.state, "services") or not app.state.services:
+            app.state.services = initialize_runtime_services()
+        await handle_agent_websocket_session(websocket, app.state.services)
 
     # Mount API routers
     app.include_router(router)

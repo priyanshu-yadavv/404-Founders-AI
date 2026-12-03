@@ -44,6 +44,10 @@
               <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line><line x1="8" y1="22" x2="16" y2="22"></line></svg>
               <span>JARVIS Voice</span>
             </li>
+            <li class="nav-item" data-view="agents">
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="8.5" y="14" width="7" height="7" rx="1"></rect><line x1="6.5" y1="10" x2="12" y2="14"></line><line x1="17.5" y1="10" x2="12" y2="14"></line></svg>
+              <span>Autonomous Agents</span>
+            </li>
             <li class="nav-item" data-view="personal-ai">
               <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
               <span>Personal AI Agent</span>
@@ -1624,6 +1628,115 @@ Awaiting trigger for next offline continual learning cycle.
               </div>
               <div id="jarvisActivityTerminal" class="jcc-terminal">
                 <div class="jcc-term-line">[BOOT] Initializing JARVIS Hacker-Style Command Center...</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Phase 14 View: Autonomous Agent Command Center (Scoped Cyber Dark Theme) -->
+        <section id="view-agents" class="view-panel jarvis-command-center">
+          <div class="jcc-top-bar">
+            <div class="jcc-status-group">
+              <div class="jcc-pill" id="agentsOrchBadge">
+                <span class="jcc-dot" id="agentsOrchDot"></span>
+                <span>ORCHESTRATOR: <strong id="agentsOrchState">READY</strong></span>
+              </div>
+              <div class="jcc-pill" id="agentsWsBadge">
+                <span class="jcc-dot cyan" id="agentsWsDot"></span>
+                <span id="agentsWsText">LINK: CONNECTING</span>
+              </div>
+              <div class="jcc-pill">
+                <span id="agentsConcurrencyText">WORKERS: 2 CPU</span>
+              </div>
+            </div>
+            <div class="jcc-action-group">
+              <select id="selAgentAutonomyLevel" class="jcc-select" style="width: auto;">
+                <option value="0">LEVEL 0 — Observation Only</option>
+                <option value="1">LEVEL 1 — Analysis &amp; Advice</option>
+                <option value="2" selected>LEVEL 2 — Approved Read-Only Tools</option>
+                <option value="3">LEVEL 3 — Reversible Ops (Checkpoint)</option>
+                <option value="4">LEVEL 4 — Multi-Step Checkpoints</option>
+              </select>
+              <button id="btnSetAgentAutonomy" class="jcc-btn jcc-btn-cyan">SET AUTONOMY</button>
+              <button id="btnAgentsEmergencyStop" class="jcc-btn jcc-btn-danger">EMERGENCY STOP</button>
+              <button id="btnAgentsEmergencyReset" class="jcc-btn jcc-btn-ghost">RESET KILL SWITCH</button>
+            </div>
+          </div>
+
+          <!-- A. Specialized Agent Overview -->
+          <div class="jcc-panel" style="margin-bottom: 14px;">
+            <div class="jcc-panel-title">
+              <span>// A. SPECIALIZED MULTI-AGENT REGISTRY (7 AGENTS)</span>
+              <button id="btnRefreshAgents" class="jcc-btn jcc-btn-ghost">REFRESH AGENTS</button>
+            </div>
+            <div id="agentsOverviewGrid" class="agents-overview-grid">
+              <div class="jcc-sub-info">Loading registered agents...</div>
+            </div>
+          </div>
+
+          <div class="agents-main-grid">
+            <!-- B. Task Workspace & Approvals -->
+            <div class="jcc-panel">
+              <div class="jcc-panel-title">
+                <span>// B. AUTONOMOUS TASK WORKSPACE</span>
+                <button id="btnAgentCancelActive" class="jcc-btn jcc-btn-warn" disabled>CANCEL ACTIVE TASK</button>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 10px;">
+                <textarea id="txtAgentObjective" class="jcc-input" rows="3" placeholder="Enter complex objective (e.g., 'Analyze my cybersecurity project and prepare a complete technical report' or 'Hey Founders, mera project check karo aur batao kya improve karna chahiye')..."></textarea>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                  <select id="selAgentTaskAutonomy" class="jcc-select" style="width: auto;">
+                    <option value="">Use Active Global Autonomy</option>
+                    <option value="1">Task Level 1 (Analysis Only)</option>
+                    <option value="2">Task Level 2 (Read-Only Tools)</option>
+                    <option value="3">Task Level 3 (Reversible + Checkpoint)</option>
+                    <option value="4">Task Level 4 (Multi-Step + Checkpoint)</option>
+                  </select>
+                  <button id="btnAgentProposePlan" class="jcc-btn jcc-btn-cyan">PROPOSE PLAN (DRY RUN)</button>
+                  <button id="btnAgentCreateExecute" class="jcc-btn jcc-btn-neon">CREATE &amp; EXECUTE</button>
+                </div>
+                <div id="agentPlanPreview" class="agents-box">No active plan yet. Propose or launch a task above.</div>
+                <div>
+                  <div style="font-size: 11px; color: #00D9FF; font-family: var(--font-mono); margin-bottom: 6px;">PENDING ACTION-BOUND APPROVAL CHECKPOINTS:</div>
+                  <div id="agentPendingApprovals" class="agents-box">No pending checkpoints.</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- C. Execution DAG Graph -->
+            <div class="jcc-panel">
+              <div class="jcc-panel-title">
+                <span>// C. EXECUTION DEPENDENCY GRAPH (DAG &amp; WAVES)</span>
+                <span id="agentActiveTaskIdBadge" class="jcc-tag">NO ACTIVE TASK</span>
+              </div>
+              <div id="agentExecutionGraph" class="agents-dag-canvas">
+                <div class="jcc-sub-info">Parallel and sequential execution waves will appear here.</div>
+              </div>
+              <div id="agentSelectedReport" class="agents-box" style="margin-top: 10px; max-height: 180px; overflow-y: auto;">
+                Final report &amp; ReviewAgent verification summary will appear here.
+              </div>
+            </div>
+          </div>
+
+          <div class="agents-main-grid" style="margin-top: 14px;">
+            <!-- D. Activity & Agent Communication Terminal -->
+            <div class="jcc-panel">
+              <div class="jcc-panel-title">
+                <span>// D. INTER-AGENT PROTOCOL &amp; AUDIT TERMINAL</span>
+                <button id="btnRefreshAgentLogs" class="jcc-btn jcc-btn-ghost">REFRESH LOGS</button>
+              </div>
+              <div id="agentActivityTerminal" class="jcc-terminal">
+                <div class="jcc-term-line">[ORCHESTRATOR] Waiting for autonomous task trace events...</div>
+              </div>
+            </div>
+
+            <!-- E. Persistent Task History -->
+            <div class="jcc-panel">
+              <div class="jcc-panel-title">
+                <span>// E. PERSISTENT TASK EXECUTION HISTORY</span>
+                <button id="btnRefreshAgentHistory" class="jcc-btn jcc-btn-ghost">REFRESH HISTORY</button>
+              </div>
+              <div id="agentTaskHistoryList" class="agents-history-list">
+                <div class="jcc-sub-info">No persisted autonomous tasks yet.</div>
               </div>
             </div>
           </div>
