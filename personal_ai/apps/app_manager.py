@@ -153,3 +153,60 @@ class ApplicationManager:
                 status="FAILED",
                 message=f"Failed to launch application '{app.name}': {str(e)}",
             )
+
+    def list_installed_applications(self, limit: int = 100) -> List[InstalledAppInfo]:
+        """Compatibility alias for list_installed_apps."""
+        return self.list_installed_apps(limit=limit)
+
+    def get_application_status(self, app_name_or_exec: str) -> AppStatusResult:
+        """Compatibility alias for get_app_status."""
+        return self.get_app_status(app_name_or_exec)
+
+    def launch_application_safe(
+        self,
+        app_name_or_exec: str,
+        ticket_id: Optional[str] = None,
+        approval_manager: Optional[Any] = None,
+    ) -> AppLaunchResult:
+        """
+        Safely launch an installed application strictly with a verified approval ticket.
+        If no ticket_id is provided, creates a pending approval ticket cleanly instead of launching.
+        """
+        from personal_ai.permissions.approval_manager import ApprovalManager, TicketStatus
+        from personal_ai.terminal.command_advisor import CommandRiskTier
+
+        mgr = approval_manager or ApprovalManager()
+        app = self.find_app(app_name_or_exec)
+        if not app:
+            return AppLaunchResult(
+                app_name=app_name_or_exec,
+                executable="",
+                pid=None,
+                status="FAILED",
+                message=f"Application '{app_name_or_exec}' was not found on this system.",
+            )
+
+        if not ticket_id:
+            ticket = mgr.create_ticket(
+                tool_name="application_manager.launch_app",
+                action_summary=f"Launch application '{app.name}' ({app.executable})",
+                risk_tier=CommandRiskTier.LOW_RISK,
+                parameters={"app_name": app.name, "executable": app.executable},
+            )
+            return AppLaunchResult(
+                app_name=app.name,
+                executable=app.executable,
+                pid=None,
+                status="APPROVAL_REQUIRED",
+                message=f"Approval ticket {ticket.ticket_id} created. Approve before launching '{app.name}'.",
+            )
+
+        consumed = mgr.consume_ticket(ticket_id, tool_name="application_manager.launch_app")
+        if consumed.status != TicketStatus.CONSUMED:
+            raise SecurityViolationError(
+                f"Invalid approval ticket state for launching '{app.name}'.",
+                required_tier="protected",
+                active_tier="rejected",
+            )
+
+        return self.launch_app(app.name, user_confirmed=True)

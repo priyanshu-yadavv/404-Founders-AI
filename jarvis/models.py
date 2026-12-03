@@ -1,7 +1,7 @@
 """
 404 FOUNDERS — JARVIS-Style Conversational Assistant Models
-Defines core enumeration types, data transfer objects, state representations,
-and verification schemas for voice-first interactions, voice biometrics, and tool-calling.
+Defines core enumeration types, data transfer objects, state machine transitions,
+tool registry schemas, permission levels, and verification contracts.
 """
 
 from __future__ import annotations
@@ -9,20 +9,114 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Set
 
 
 class JarvisState(str, Enum):
     """Lifecycle state machine for the JARVIS conversational assistant."""
     STANDBY = "STANDBY"
-    WAKE_WORD_DETECTED = "WAKE_WORD_DETECTED"
-    VERIFYING_VOICE = "VERIFYING_VOICE"
+    IDLE = "IDLE"
     LISTENING = "LISTENING"
+    WAKE_WORD_DETECTED = "WAKE_WORD_DETECTED"
+    WAKE_DETECTED = "WAKE_DETECTED"
+    VERIFYING_VOICE = "VERIFYING_VOICE"
+    VERIFYING = "VERIFYING"
+    ACTIVE = "ACTIVE"
     PROCESSING = "PROCESSING"
     SPEAKING = "SPEAKING"
     INTERRUPTED = "INTERRUPTED"
     ACCESS_DENIED = "ACCESS_DENIED"
     ERROR = "ERROR"
+    SHUTDOWN = "SHUTDOWN"
+
+
+# Explicit state machine transition map supporting both canonical and friendly aliases
+VALID_STATE_TRANSITIONS: Dict[JarvisState, Set[JarvisState]] = {
+    JarvisState.STANDBY: {
+        JarvisState.IDLE, JarvisState.LISTENING, JarvisState.WAKE_WORD_DETECTED,
+        JarvisState.WAKE_DETECTED, JarvisState.VERIFYING_VOICE, JarvisState.VERIFYING,
+        JarvisState.ACTIVE, JarvisState.PROCESSING, JarvisState.INTERRUPTED,
+        JarvisState.ERROR, JarvisState.SHUTDOWN,
+    },
+    JarvisState.IDLE: {
+        JarvisState.STANDBY, JarvisState.LISTENING, JarvisState.WAKE_WORD_DETECTED,
+        JarvisState.WAKE_DETECTED, JarvisState.ACTIVE, JarvisState.PROCESSING,
+        JarvisState.INTERRUPTED, JarvisState.ERROR, JarvisState.SHUTDOWN,
+    },
+    JarvisState.LISTENING: {
+        JarvisState.STANDBY, JarvisState.IDLE, JarvisState.WAKE_WORD_DETECTED,
+        JarvisState.WAKE_DETECTED, JarvisState.VERIFYING_VOICE, JarvisState.VERIFYING,
+        JarvisState.PROCESSING, JarvisState.ACTIVE, JarvisState.INTERRUPTED,
+        JarvisState.ERROR, JarvisState.SHUTDOWN,
+    },
+    JarvisState.WAKE_WORD_DETECTED: {
+        JarvisState.VERIFYING_VOICE, JarvisState.VERIFYING, JarvisState.LISTENING,
+        JarvisState.ACTIVE, JarvisState.PROCESSING, JarvisState.ACCESS_DENIED,
+        JarvisState.INTERRUPTED, JarvisState.STANDBY, JarvisState.ERROR, JarvisState.SHUTDOWN,
+    },
+    JarvisState.WAKE_DETECTED: {
+        JarvisState.VERIFYING, JarvisState.VERIFYING_VOICE, JarvisState.LISTENING,
+        JarvisState.ACTIVE, JarvisState.PROCESSING, JarvisState.ACCESS_DENIED,
+        JarvisState.INTERRUPTED, JarvisState.IDLE, JarvisState.STANDBY,
+        JarvisState.ERROR, JarvisState.SHUTDOWN,
+    },
+    JarvisState.VERIFYING_VOICE: {
+        JarvisState.LISTENING, JarvisState.ACTIVE, JarvisState.PROCESSING,
+        JarvisState.ACCESS_DENIED, JarvisState.STANDBY, JarvisState.IDLE,
+        JarvisState.INTERRUPTED, JarvisState.ERROR, JarvisState.SHUTDOWN,
+    },
+    JarvisState.VERIFYING: {
+        JarvisState.ACTIVE, JarvisState.LISTENING, JarvisState.PROCESSING,
+        JarvisState.ACCESS_DENIED, JarvisState.IDLE, JarvisState.STANDBY,
+        JarvisState.INTERRUPTED, JarvisState.ERROR, JarvisState.SHUTDOWN,
+    },
+    JarvisState.ACTIVE: {
+        JarvisState.LISTENING, JarvisState.PROCESSING, JarvisState.SPEAKING,
+        JarvisState.INTERRUPTED, JarvisState.STANDBY, JarvisState.IDLE,
+        JarvisState.ERROR, JarvisState.SHUTDOWN,
+    },
+    JarvisState.PROCESSING: {
+        JarvisState.SPEAKING, JarvisState.STANDBY, JarvisState.IDLE,
+        JarvisState.ACTIVE, JarvisState.INTERRUPTED, JarvisState.ACCESS_DENIED,
+        JarvisState.ERROR, JarvisState.SHUTDOWN,
+    },
+    JarvisState.SPEAKING: {
+        JarvisState.STANDBY, JarvisState.IDLE, JarvisState.LISTENING,
+        JarvisState.ACTIVE, JarvisState.INTERRUPTED, JarvisState.ERROR,
+        JarvisState.SHUTDOWN,
+    },
+    JarvisState.INTERRUPTED: {
+        JarvisState.STANDBY, JarvisState.IDLE, JarvisState.LISTENING,
+        JarvisState.ACTIVE, JarvisState.PROCESSING, JarvisState.SHUTDOWN,
+    },
+    JarvisState.ACCESS_DENIED: {
+        JarvisState.STANDBY, JarvisState.IDLE, JarvisState.LISTENING,
+        JarvisState.SPEAKING, JarvisState.ERROR, JarvisState.SHUTDOWN,
+    },
+    JarvisState.ERROR: {
+        JarvisState.STANDBY, JarvisState.IDLE, JarvisState.LISTENING,
+        JarvisState.INTERRUPTED, JarvisState.SHUTDOWN,
+    },
+    JarvisState.SHUTDOWN: {
+        JarvisState.STANDBY, JarvisState.IDLE, JarvisState.LISTENING,
+    },
+}
+
+
+def is_valid_state_transition(current: JarvisState, target: JarvisState) -> bool:
+    """Validate whether transitioning between two assistant lifecycle states is permitted."""
+    if current == target:
+        return True
+    return target in VALID_STATE_TRANSITIONS.get(current, set())
+
+
+class JarvisPermissionLevel(str, Enum):
+    """Normalized 5-tier permission classification for personal computer tools."""
+    READ_ONLY = "READ_ONLY"
+    LOW_RISK = "LOW_RISK"
+    MEDIUM_RISK = "MEDIUM_RISK"
+    HIGH_RISK = "HIGH_RISK"
+    CRITICAL = "CRITICAL"
 
 
 class SpeakerVerificationOutcome(str, Enum):
@@ -43,6 +137,8 @@ class WakeWordResult:
     timestamp: str
     energy_level: float = 0.0
     matched_subphrase: Optional[str] = None
+    latency_ms: float = 0.5
+    false_trigger_suppressed: bool = False
 
     @property
     def matched_phrase(self) -> Optional[str]:
@@ -54,7 +150,7 @@ class WakeWordResult:
 
     @property
     def detection_latency_ms(self) -> float:
-        return 1.2
+        return self.latency_ms
 
 
 @dataclass
@@ -84,6 +180,7 @@ class VoiceProfileData:
     anti_spoofing_enabled: bool = True
     enrolled_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     is_active: bool = True
+    is_production_grade: bool = False
 
 
 @dataclass
@@ -97,8 +194,9 @@ class SpeakerVerificationVerdict:
     user_id: Optional[str]
     reason: str
     timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    is_production_grade: bool = False
     evaluation_notice: str = (
-        "SECURITY NOTICE: Speaker verification is probabilistic. "
+        "SECURITY NOTICE: Speaker verification is probabilistic and experimental. "
         "Voice biometric authentication alone never authorizes destructive or privileged operations."
     )
 
@@ -109,6 +207,35 @@ class SpeakerVerificationVerdict:
     @property
     def message(self) -> str:
         return self.reason
+
+
+@dataclass
+class JarvisToolDefinition:
+    """Structured contract for a registered JARVIS personal-computer tool."""
+    name: str
+    description: str
+    input_schema: Dict[str, Any]
+    permission_level: JarvisPermissionLevel
+    risk_classification: str
+    requires_approval: bool
+    requires_double_confirmation: bool = False
+    allowlisted: bool = True
+    category: str = "system"
+    validator: Optional[Callable[[Dict[str, Any]], Tuple[bool, str]]] = None
+    handler: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None
+
+    def to_public_dict(self) -> Dict[str, Any]:
+        return {
+            "name": self.name,
+            "description": self.description,
+            "input_schema": self.input_schema,
+            "permission_level": self.permission_level.value,
+            "risk_classification": self.risk_classification,
+            "requires_approval": self.requires_approval,
+            "requires_double_confirmation": self.requires_double_confirmation,
+            "allowlisted": self.allowlisted,
+            "category": self.category,
+        }
 
 
 @dataclass
@@ -124,6 +251,8 @@ class ConversationTurn:
     ticket_id: Optional[str] = None
     timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     audio_base64_uri: Optional[str] = None
+    is_uncertain: bool = False
+    engines_used: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -136,6 +265,8 @@ class ProactiveAlert:
     message: str
     timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     suggested_action: Optional[str] = None
+    metric_value: Optional[float] = None
+    threshold_value: Optional[float] = None
     is_dismissed: bool = False
 
     @property
@@ -145,11 +276,3 @@ class ProactiveAlert:
     @property
     def spoken_announcement(self) -> str:
         return f"Attention: {self.title}. {self.message}"
-
-    @property
-    def metric_value(self) -> Optional[float]:
-        return None
-
-    @property
-    def threshold_value(self) -> Optional[float]:
-        return None

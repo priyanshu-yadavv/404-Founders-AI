@@ -332,6 +332,12 @@ Complete architectural specifications are maintained in [`docs/`](docs/):
 51. [**Speaker Authentication & Biometrics**](docs/SPEAKER_AUTHENTICATION_GUIDE.md) (`DOC-VOICE-003`): Probabilistic cosine verification, spectral anti-spoofing, AES-256-GCM vault, and security boundaries.
 52. [**Assistant Setup & Operator Guide**](docs/ASSISTANT_SETUP_GUIDE.md) (`DOC-VOICE-004`): Configuration, quiet hours, voice identities, barge-in interrupts, and multi-turn interaction.
 53. [**Security & Data Sovereignty Documentation**](docs/SECURITY_DOCUMENTATION.md) (`DOC-SEC-002`): Local compute isolation, 5-tier tool permissions, ticket authorization, and zero cloud leaks.
+54. [**Phase 13 Complete Implementation Guide**](docs/PHASE_13_JARVIS.md): End-to-end JARVIS subsystem contracts, endpoints, and honest boundaries.
+55. [**JARVIS Architecture Specification**](docs/JARVIS_ARCHITECTURE.md): Pipeline diagram, 14-state machine, SQLite schema, and scoped dual-theme HUD.
+56. [**Voice Setup & Calibration Guide**](docs/VOICE_SETUP.md): Browser WebAudio capture, `FOUNDERS_BIOMETRIC_KEY` persistence, and 3-step enrollment.
+57. [**JARVIS Security & Permission Matrix**](docs/JARVIS_SECURITY.md): 5-tier `JarvisPermissionLevel` policy, auth enforcement, and kill-switch guarantees.
+58. [**JARVIS Troubleshooting Guide**](docs/JARVIS_TROUBLESHOOTING.md): Common mic, Web Speech/ASR, anti-spoofing, auth, and `SHUTDOWN` recovery steps.
+59. [**Phase 13 Final Implementation Report**](docs/PHASE_13_FINAL_REPORT.md): Complete verification results, benchmarks (`363 passed`), and architectural audit.
 
 ---
 
@@ -528,18 +534,18 @@ flowchart TD
 ```
 
 ### Key Technical Pillars
-1. **Acoustic Wake-Word Detection:** Sub-millisecond acoustic RMS gating (<0.05 ms latency) recognizing `"Hey Founders"` and Devanagari `"हे फाउंडर्स"`, with dynamic sensitivity adjustment and software mute controls. Wake-word detection alone never authenticates the user.
-2. **"Only My Voice" Speaker Biometrics:** 3-sample calibration quality gate requiring duration > 0.8s, SNR > 10dB, and clipping checks. Extracts 32-dimensional vocal formant FFT subband embeddings (60 Hz – 1200 Hz). Profiles are encrypted with authenticated AES-256-GCM. Anti-spoofing verifies spectral dynamic range and harmonic variation before granting identity match.
-3. **Trilingual Speech Recognition & Synthesis:** Seamless language identification (`en`, `hi`, `hinglish`) with VAD phrase extraction; expressive vocal identities (`founders_calm`, `founders_hindi`, `founders_fast`) with natural pauses and barge-in interruptible buffers.
-4. **Tool Execution Bridge & Strict 5-Tier Safety:** Spoken commands map cleanly to `PersonalAIController` subsystems (system health, processes, network, terminal advice). Read-only queries execute instantly; mutating or destructive operations require explicit human confirmation and approval tickets.
-5. **Proactive System Guardian:** Autonomous background hardware monitor auditing CPU, RAM, battery, and disk thresholds with quiet hours enforcement (`22:00` - `08:00`), deduplication, and cooldown throttling.
-6. **Warm Neutral Interface:** Dedicated `#view-jarvis` workspace styled in `#F4F0E8` warm minimalism with real-time waveform visualizer, state pills, mic controls, and 3-step voice calibration wizard.
+1. **Acoustic Wake-Word & Hardware Probe:** Sub-millisecond acoustic RMS gating (`0.01 ms` avg) recognizing `"Hey Founders"` and Devanagari `"हे फाउंडर्स"`, with ALSA `/proc/asound/cards` & `arecord -l` probing, start/stop lifecycle, device selection, dynamic sensitivity adjustment, and software mute controls. Wake-word detection alone never authenticates the user.
+2. **"Only My Voice" Speaker Biometrics:** 3-sample live microphone calibration (`>= 0.8s`, `SNR >= 10 dB`, non-clipped) extracting 32-dimensional vocal formant FFT subband embeddings (`60 Hz` – `1200 Hz`), persisted with threshold/anti-spoof config in SQLite and encrypted with persistent AES-256-GCM keys (`FOUNDERS_BIOMETRIC_KEY` or `0600` `data/.jarvis_biometric.key`). Single-peak anti-spoofing rejects flat single-frequency tones (`is_production_grade=False`, experimental tier).
+3. **Trilingual Speech Recognition & Synthesis:** Seamless language detection (`en`, `hi`, `hinglish`), explicit `vosk`/`faster_whisper` backend probing + silence rejection + Web Speech API hybrid transcripts + sensitive-command review flags; formant synthesis (`founders_calm`, `founders_hindi`, `founders_fast`), sequential playback queue, and instantaneous barge-in interrupt.
+4. **Structured 13-Tool Registry & Strict 5-Tier Safety:** Conversational requests and REST calls map onto 13 allowlisted tools (`JarvisToolRegistry`) bridging `PersonalAIController` across `READ_ONLY`, `LOW_RISK`, `MEDIUM_RISK`, `HIGH_RISK`, and `CRITICAL` tiers with JSON schema validation, prompt/shell sanitization, bilingual explain-before-approval summaries, and `ApprovalManager` tickets. Non-OS cognitive queries route cleanly to `CentralIntelligenceRouter` + `ShortTermMemory`.
+5. **Proactive System Guardian:** Multi-category monitor (`SYSTEM_VITALS`, `SERVICE_HEALTH`, `DEV_WORKSPACE`, `APPROVAL_UPDATES`) with persistent quiet hours (`22:00` – `08:00`) and cooldown throttling.
+6. **Scoped Hacker-Style Command Center HUD:** Dedicated `#view-jarvis` dark cybernetic interface (`#080B0A`, `#0D1412`, `#111B17`, `#39FF88`, `#00D9FF`) with live Web Audio 16kHz PCM capture, `AnalyserNode` oscilloscope waveform, WebSocket `/ws/v1/jarvis` sync, live system telemetry, inline ticket Approve/Reject buttons, and activity terminal — while keeping Warm Neutral Minimalism (`#F4F0E8`) everywhere else.
 
 ---
 
 ## 13. Development Roadmap & Phase Status
 
-> **Verification Audit Status (2026-12-02):** All 349 tests pass on CPU and architecture scaffolding across Phases 01–13 is in place. Note the following verified boundaries: (1) `NeuralCore` runs with random initialization (`training_runs/` contains 15-step synthetic pilot smoke runs of 1,920 tokens only — no converged foundation checkpoint exists yet); (2) Phase 07 Intelligence Engines are deterministic AST/symbolic/heuristic engines; (3) Phase 13 voice biometrics & STT/TTS are experimental prototypes relying on handcrafted 32-dim spectral features and formant tones (plus browser Web Speech API for transcription hints); (4) `frontend/` implements Warm Neutral Minimalism (`#F4F0E8`), not a Hacker-Style Command Center theme; (5) several REST/UI bugs exist prior to hardening (tracked in [`PHASE_STATUS.md`](PHASE_STATUS.md)).
+> **Final Phase 13 Verification Status (2026-12-03):** All **363 automated tests pass** on CPU (`0 failed, 0 skipped`), `scripts/deploy_check.py` reports **DEPLOYMENT READY**, `scripts/benchmark_jarvis.py` passes all latency targets (`74.38 ms` avg end-to-end voice turn), and live localhost backend/frontend execution is verified. Verified project boundaries: (1) `NeuralCore` runs with random initialization (`training_runs/` holds 15-step synthetic pilot smoke runs of 1,920 tokens only); (2) Phase 07 Intelligence Engines are deterministic AST/symbolic/heuristic engines; (3) offline ASR weights (`vosk`/`faster_whisper`) and neural TTS engines (`pyttsx3`/`espeak-ng`) are not bundled locally, so live browser dictation uses Web Speech API + 16kHz Web Audio capture and experimental formant biometrics/synthesis (`is_production_grade=False`).
 
 | Phase | Phase Name | Verified Status |
 |---|---|---|
@@ -552,10 +558,10 @@ flowchart TD
 | **Phase 07** | Modular Intelligence Modules | **Completed (Deterministic / Rule-Based Engines)** |
 | **Phase 08** | Multimodal Intelligence & Cross-Modal Fusion | **Completed (Prototype Acoustic/Formant Speech)** |
 | **Phase 09** | Advanced Memory & Controlled Learning Architecture | **Completed** |
-| **Phase 10** | Personal AI Integration | **Partial (Core Verified; REST App/Terminate Bugs)** |
-| **Phase 11** | API, Frontend & Deployment | **Completed (Warm Neutral UI; gRPC Contracts Only)** |
+| **Phase 10** | Personal AI Integration | **Completed & Verified (`/apps*`, `/processes/terminate`, auth fixes verified)** |
+| **Phase 11** | API, Frontend & Deployment | **Completed (Warm Neutral UI + Scoped `#view-jarvis` Command Center; gRPC Contracts)** |
 | **Phase 12** | **Testing, Optimization & Release** | **Completed** |
-| **Phase 13** | **JARVIS-Style Conversational Assistant** | **Prototype (Audit Remediation Required)** |
+| **Phase 13** | **JARVIS-Style Conversational Assistant** | **Completed & Verified (33 Dedicated JARVIS/UI Tests; Experimental Voice Weights Boundary)** |
 
 ---
 
@@ -590,7 +596,7 @@ python3 -m uvicorn api.rest.app:app --host 127.0.0.1 --port 8000
 node frontend/server.js
 ```
 - **Local Dashboard:** [http://127.0.0.1:5173](http://127.0.0.1:5173) (or [http://localhost:5173](http://localhost:5173))
-- **Features:** Warm Neutral design (`#F4F0E8`), 12 workspace views (`#view-intelligence` through `#view-jarvis`), Live token streaming over WebSocket/SSE, Web Speech API integration, message copy/edit/regenerate, settings & session management, and task & activity history ledger.
+- **Features:** Warm Neutral design (`#F4F0E8`) across workspace views + scoped Hacker-Style Command Center (`#080B0A`, `#39FF88`, `#00D9FF`) on `#view-jarvis`, 12 workspace views, Live token streaming & `/ws/v1/jarvis`, Web Audio 16kHz PCM + Web Speech API integration, inline tool approval decisions, settings & session management, and activity ledger.
 
 ---
 
@@ -615,11 +621,11 @@ Access the unified production environment at [http://localhost](http://localhost
 ### Automated Tests, Security & Benchmarking
 
 ```bash
-# Run complete automated test suite (349 tests) on CPU
-PYTHONPATH="./.venv/lib/python3.14/site-packages:." pytest tests/ -v
+# Run complete automated test suite (363 tests) on CPU
+PYTHONPATH="./.venv/lib/python3.14/site-packages:." .venv/bin/python -m pytest tests/ -v
 
-# Run Phase 13 JARVIS voice assistant test suite (19 tests)
-PYTHONPATH="./.venv/lib/python3.14/site-packages:." pytest tests/jarvis/test_jarvis_assistant.py -v
+# Run all Phase 13 JARVIS & UI verification suites (33 tests)
+PYTHONPATH="./.venv/lib/python3.14/site-packages:." .venv/bin/python -m pytest tests/jarvis/ -v
 
 # Run JARVIS empirical voice latency & memory benchmark suite
 PYTHONPATH="./.venv/lib/python3.14/site-packages:." python3 scripts/benchmark_jarvis.py

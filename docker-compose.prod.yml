@@ -24,6 +24,7 @@ services:
       - FOUNDERS_LOG_LEVEL=WARNING
       - FOUNDERS_MEMORY_BUDGET_GB=6.0
       - FOUNDERS_DB_PATH=/app/data/memory.db
+      - FOUNDERS_REQUIRE_AUTH=true
     deploy:
       resources:
         limits:

@@ -66,6 +66,8 @@
             </li>
           </ul>
 
+          <div class="nav-group-label" style="margin-top: 10px;">Operations & Preferences</div>
+          <ul class="nav-list">
             <li class="nav-item" data-view="activity">
               <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
               <span>Task & Activity History</span>
@@ -1427,200 +1429,203 @@ Awaiting trigger for next offline continual learning cycle.
           </div>
         </section>
 
-        <!-- View 11: JARVIS Conversational Voice Assistant (Phase 13) -->
-        <section id="view-jarvis" class="view-panel">
-          <!-- Voice Assistant Hero Stage -->
-          <div class="jarvis-hero-card">
-            <!-- Status Indicators Row -->
-            <div class="jarvis-badge-row">
-              <div class="jarvis-badge" id="jarvisStateBadge">
-                <span class="jarvis-pulse-dot pulse" id="jarvisStateDot"></span>
-                <span id="jarvisStateText">STANDBY</span>
+        <!-- View 11: JARVIS Hacker-Style Cyber Command Center (Phase 13) -->
+        <section id="view-jarvis" class="view-panel jarvis-command-center">
+          <!-- A. Command Center Header -->
+          <div class="jcc-header">
+            <div class="jcc-brand-block">
+              <div class="jcc-brand-code">404 FOUNDERS // JARVIS COMMAND CENTER</div>
+              <div class="jcc-brand-sub">Intelligence Without Boundaries &bull; Local Voice &amp; Personal OS Bridge</div>
+            </div>
+            <div class="jcc-header-status">
+              <div class="jcc-pill" id="jarvisStateBadge">
+                <span class="jcc-dot" id="jarvisStateDot"></span>
+                <span>STATE: <strong id="jarvisStateText">STANDBY</strong></span>
               </div>
-              <div class="jarvis-badge" id="jarvisSpeakerBadge">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-                <span id="jarvisSpeakerText">Only My Voice: Checking...</span>
+              <div class="jcc-pill" id="jarvisWsBadge">
+                <span class="jcc-dot cyan" id="jarvisWsDot"></span>
+                <span id="jarvisWsText">LINK: CONNECTING</span>
               </div>
-              <div class="jarvis-badge" id="jarvisQuietBadge">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-                <span id="jarvisQuietText">Active Monitoring</span>
+              <div class="jcc-pill" id="jarvisSysHealthPill">
+                <span id="jarvisSysHealthText">SYS: NOMINAL</span>
               </div>
+              <button id="btnJarvisStartStop" class="jcc-btn jcc-btn-neon">START LISTENER</button>
+              <button id="btnOpenPermissionModal" class="jcc-btn jcc-btn-cyan">PERMISSIONS &amp; TOOLS</button>
+              <button id="btnJarvisEmergencyStop" class="jcc-btn jcc-btn-danger">EMERGENCY STOP</button>
             </div>
-
-            <!-- Waveform Visualizer -->
-            <div class="jarvis-waveform-wrap">
-              <canvas id="jarvisWaveformCanvas" width="600" height="70"></canvas>
-            </div>
-
-            <!-- Central Microphone Button -->
-            <button id="btnJarvisMic" class="jarvis-mic-btn" title="Click to speak (or say 'Hey Founders')">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                <line x1="12" y1="19" x2="12" y2="22"/>
-                <line x1="8" y1="22" x2="16" y2="22"/>
-              </svg>
-            </button>
-            <div id="jarvisMicLabel" style="font-size: 13px; font-weight: 500; color: var(--text-primary); margin-bottom: 8px;">
-              Tap to Speak / Press Space
-            </div>
-
-            <!-- Hero Controls Bar -->
-            <div class="jarvis-controls-bar">
-              <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
-                <input type="checkbox" id="chkJarvisWakeWord" checked />
-                <span>Wake Word: <strong>Hey Founders</strong></span>
-              </label>
-              <button id="btnJarvisInterrupt" class="btn-secondary btn-sm" style="padding: 4px 10px; font-size: 11px;">
-                🛑 Barge-In (Stop)
-              </button>
-              <span class="jarvis-badge" id="jarvisLangTag" style="font-size: 11px;">
-                🌐 English &bull; Hindi &bull; Hinglish
-              </span>
-            </div>
-            <audio id="jarvisAudioPlayer" style="display: none;"></audio>
           </div>
 
-          <!-- Two-Column Workspace Layout -->
-          <div style="display: grid; grid-template-columns: 1fr 1.35fr; gap: 20px;">
+          <!-- Top Telemetry & Central Assistant Matrix -->
+          <div class="jcc-grid-main">
+            <!-- B. Central Assistant Visualizer & Voice Auth Stage -->
+            <div class="jcc-panel jcc-stage-panel">
+              <div class="jcc-panel-title">
+                <span>CORE ACOUSTIC &amp; AUTHENTICATION HUD</span>
+                <span class="jcc-tag" id="jarvisWakeWordPill">WAKE: HEY FOUNDERS [ARMED]</span>
+              </div>
 
-            <!-- Left Column: Voice Synthesis, Biometrics, Proactive Guardian -->
-            <div style="display: flex; flex-direction: column; gap: 16px;">
-
-              <!-- Voice Synthesis Settings -->
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <h4>Voice Identity & Synthesis</h4>
-                    <span class="card-tag">Neural Speech Generation</span>
-                  </div>
+              <div class="jcc-status-strip">
+                <div class="jcc-metric-chip">
+                  <span class="jcc-label">SPEAKER BIOMETRICS</span>
+                  <span class="jcc-value cyan" id="jarvisSpeakerText">UNENROLLED</span>
                 </div>
-                <div class="card-body">
-                  <div style="margin-bottom: 12px;">
-                    <label class="form-label">Voice Identity</label>
-                    <select id="selJarvisVoice" class="form-select" style="width: 100%; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
-                      <option value="founders_calm">404 Founders Calm (Standard English)</option>
-                      <option value="founders_hindi">404 Founders Hindi (Devanagari / Hinglish)</option>
-                      <option value="founders_fast">404 Founders Fast (Technical & Code Analysis)</option>
-                    </select>
-                  </div>
-                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
-                    <div>
-                      <label class="form-label" style="font-size: 11px;">Speed: <span id="valJarvisSpeed">1.0x</span></label>
-                      <input type="range" id="rangeJarvisSpeed" min="0.75" max="1.4" step="0.05" value="1.0" style="width: 100%;" />
-                    </div>
-                    <div>
-                      <label class="form-label" style="font-size: 11px;">Pitch: <span id="valJarvisPitch">1.0x</span></label>
-                      <input type="range" id="rangeJarvisPitch" min="0.8" max="1.2" step="0.05" value="1.0" style="width: 100%;" />
-                    </div>
-                  </div>
-                  <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; margin-top: 6px;">
-                    <input type="checkbox" id="chkJarvisAutoplay" checked />
-                    <span>Autoplay spoken voice responses</span>
-                  </label>
+                <div class="jcc-metric-chip">
+                  <span class="jcc-label">QUIET HOURS</span>
+                  <span class="jcc-value" id="jarvisQuietText">MONITORING</span>
+                </div>
+                <div class="jcc-metric-chip">
+                  <span class="jcc-label">ASR ENGINE</span>
+                  <span class="jcc-value" id="jarvisAsrStatus">WEB_SPEECH + VAD</span>
                 </div>
               </div>
 
-              <!-- Voice Biometrics ("Only My Voice") Security -->
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <h4>Voice Biometrics ("Only My Voice")</h4>
-                    <span class="card-tag">AES-256-GCM Encrypted Embeddings</span>
-                  </div>
+              <div class="jcc-canvas-frame">
+                <canvas id="jarvisWaveformCanvas" width="640" height="160"></canvas>
+              </div>
+
+              <div class="jcc-mic-row">
+                <button id="btnJarvisMic" class="jcc-mic-orb" title="Tap or press Spacebar to speak">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" y1="19" x2="12" y2="22"/>
+                    <line x1="8" y1="22" x2="16" y2="22"/>
+                  </svg>
+                </button>
+                <div class="jcc-mic-info">
+                  <div id="jarvisMicLabel" class="jcc-mic-label">TAP ORB / PRESS SPACE TO SPEAK</div>
+                  <div id="jarvisMicHardwareInfo" class="jcc-sub-info">Probing local audio hardware...</div>
                 </div>
-                <div class="card-body">
-                  <p style="font-size: 12px; color: var(--text-secondary); margin: 0 0 12px 0;">
-                    Raw audio is never stored. Your speaker profile is computed as a 32-dimensional spectral vector and encrypted locally.
-                  </p>
-                  <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--surface-secondary); border-radius: var(--radius-sm); margin-bottom: 12px;">
-                    <span style="font-size: 12px; font-weight: 500;">Enrolled Status:</span>
-                    <span id="jarvisProfileStatusText" style="font-size: 12px; font-weight: 600; color: var(--accent-primary);">Checking...</span>
-                  </div>
-                  <div style="margin-bottom: 12px;">
-                    <label class="form-label" style="font-size: 11px;">Verification Threshold: <span id="valJarvisThreshold">0.75</span></label>
-                    <input type="range" id="rangeJarvisThreshold" min="0.60" max="0.90" step="0.01" value="0.75" style="width: 100%;" />
-                  </div>
-                  <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 14px;">
-                    <input type="checkbox" id="chkJarvisAntiSpoof" checked />
-                    <span>Enable Acoustic Anti-Spoofing & Liveness Guard</span>
-                  </label>
-                  <div style="display: flex; gap: 8px;">
-                    <button id="btnOpenEnrollModal" class="btn-primary btn-sm" style="flex: 1;">
-                      Enroll Speaker Voice
-                    </button>
-                    <button id="btnRevokeVoiceProfile" class="btn-secondary btn-sm" style="color: #9E3A3A; border-color: #9E3A3A;">
-                      Revoke Profile
-                    </button>
-                  </div>
+                <button id="btnJarvisInterrupt" class="jcc-btn jcc-btn-warn">STOP SPEAKING</button>
+              </div>
+
+              <!-- F. Quick Controls Matrix -->
+              <div class="jcc-controls-grid">
+                <label class="jcc-toggle">
+                  <input type="checkbox" id="chkJarvisWakeWord" checked />
+                  <span>Wake-Word ("Hey Founders")</span>
+                </label>
+                <label class="jcc-toggle">
+                  <input type="checkbox" id="chkJarvisAutoplay" checked />
+                  <span>Voice Output (TTS)</span>
+                </label>
+                <div class="jcc-slider-box">
+                  <span>Wake Sensitivity: <strong id="valJarvisSensitivity">0.80</strong></span>
+                  <input type="range" id="rangeJarvisSensitivity" min="0.1" max="1.0" step="0.05" value="0.80" />
+                </div>
+                <div class="jcc-slider-box">
+                  <span>TTS Speed: <strong id="valJarvisSpeed">1.0x</strong></span>
+                  <input type="range" id="rangeJarvisSpeed" min="0.7" max="1.6" step="0.05" value="1.0" />
+                </div>
+                <div class="jcc-slider-box">
+                  <span>TTS Volume: <strong id="valJarvisVolume">85%</strong></span>
+                  <input type="range" id="rangeJarvisVolume" min="0" max="100" step="5" value="85" />
+                </div>
+                <div class="jcc-slider-box">
+                  <span>Voice Preset</span>
+                  <select id="selJarvisVoice" class="jcc-select">
+                    <option value="founders_calm">404 Founders Calm (EN)</option>
+                    <option value="founders_hindi">404 Founders Hindi (HI/Hinglish)</option>
+                    <option value="founders_fast">404 Founders Fast (Ops)</option>
+                  </select>
                 </div>
               </div>
 
-              <!-- Proactive Health Guardian Card -->
-              <div class="card">
-                <div class="card-header">
-                  <div>
-                    <h4>Proactive Hardware Guardian</h4>
-                    <span class="card-tag">Autonomous Vitals Watchdog</span>
-                  </div>
-                </div>
-                <div class="card-body">
-                  <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; text-align: center;">
-                    <div style="padding: 8px; background: var(--surface-secondary); border-radius: var(--radius-xs);">
-                      <div style="font-size: 10px; color: var(--text-secondary);">CPU</div>
-                      <div id="jarvisCpuMeter" style="font-size: 13px; font-weight: 600;">--%</div>
-                    </div>
-                    <div style="padding: 8px; background: var(--surface-secondary); border-radius: var(--radius-xs);">
-                      <div style="font-size: 10px; color: var(--text-secondary);">RAM</div>
-                      <div id="jarvisRamMeter" style="font-size: 13px; font-weight: 600;">--%</div>
-                    </div>
-                    <div style="padding: 8px; background: var(--surface-secondary); border-radius: var(--radius-xs);">
-                      <div style="font-size: 10px; color: var(--text-secondary);">Disk</div>
-                      <div id="jarvisDiskMeter" style="font-size: 13px; font-weight: 600;">-- GB</div>
-                    </div>
-                    <div style="padding: 8px; background: var(--surface-secondary); border-radius: var(--radius-xs);">
-                      <div style="font-size: 10px; color: var(--text-secondary);">Battery</div>
-                      <div id="jarvisBatteryMeter" style="font-size: 13px; font-weight: 600;">--%</div>
-                    </div>
-                  </div>
-                  <div id="jarvisAlertsContainer" style="font-size: 12px; color: var(--text-secondary);">
-                    No active system vitals warnings. Operating inside nominal thresholds.
-                  </div>
-                </div>
-              </div>
-
-            </div>
-
-            <!-- Right Column: Interactive Dialogue Stream & Tool Bridge -->
-            <div class="card" style="display: flex; flex-direction: column; min-height: 580px;">
-              <div class="card-header" style="border-bottom: 1px solid var(--border); padding-bottom: 12px;">
+              <!-- Voice Profile Controls -->
+              <div class="jcc-bio-bar">
                 <div>
-                  <h4>Conversational Dialogue & Tool Ledger</h4>
-                  <span class="card-tag">Contextual Turns & Single-Use Ticket Enforcement</span>
+                  <span class="jcc-label">ONLY MY VOICE PROFILE:</span>
+                  <span id="jarvisProfileStatusText" class="jcc-value">Checking...</span>
                 </div>
-                <button id="btnClearJarvisStream" class="btn-secondary btn-sm" style="font-size: 11px;">Clear Log</button>
-              </div>
-
-              <!-- Stream Container -->
-              <div id="jarvisTranscriptStream" class="jarvis-dialogue-stream" style="flex: 1; margin: 12px 0;">
-                <div class="jarvis-bubble assistant">
-                  <div class="jarvis-bubble-meta">
-                    <strong>404 FOUNDERS JARVIS</strong>
-                    <span style="font-size: 10px;">• Voice Ready</span>
-                  </div>
-                  <div class="jarvis-bubble-body">
-                    Namaste. Systems are calibrated and standing by. Say <em>"Hey Founders"</em>, press Space, or use the microphone above. You can speak in Hindi, English, or Hinglish.
-                  </div>
+                <div class="jcc-bio-actions">
+                  <button id="btnOpenEnrollModal" class="jcc-btn jcc-btn-neon">ENROLL VOICE</button>
+                  <button id="btnRevokeVoiceProfile" class="jcc-btn jcc-btn-danger">REVOKE PROFILE</button>
                 </div>
               </div>
-
-              <!-- Text Fallback & Tool Bar -->
-              <div style="display: flex; gap: 8px; align-items: center; padding-top: 8px; border-top: 1px solid var(--border);">
-                <input type="text" id="txtJarvisQuery" class="form-input" placeholder="Ask in Hindi, Hinglish, or English (e.g., 'System vitals kya hain?')..." style="flex: 1; padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); font-size: 13px;" />
-                <button id="btnJarvisSendText" class="btn-primary" style="padding: 9px 16px; font-size: 12px;">Send</button>
-              </div>
+              <audio id="jarvisAudioPlayer" style="display: none;"></audio>
             </div>
 
+            <!-- C. Interactive Conversation & Tool Approval Panel -->
+            <div class="jcc-panel jcc-conv-panel">
+              <div class="jcc-panel-title">
+                <span>CONVERSATIONAL COMMAND STREAM (EN / HI / HINGLISH)</span>
+                <button id="btnClearJarvisStream" class="jcc-btn jcc-btn-ghost">CLEAR LOG</button>
+              </div>
+
+              <div id="jarvisTranscriptStream" class="jcc-stream">
+                <div class="jcc-msg assistant">
+                  <div class="jcc-msg-meta">
+                    <strong>404 FOUNDERS // JARVIS</strong>
+                    <span>VOICE &amp; TEXT READY</span>
+                  </div>
+                  <div class="jcc-msg-body">
+                    Namaste. Systems online on localhost. Speak or enter commands in Hindi, Hinglish, or English. Mutating tools always require explicit ticket approval.
+                  </div>
+                </div>
+              </div>
+
+              <!-- Editable Sensitive Transcription Review Bar -->
+              <div id="jarvisSensitiveConfirmBar" class="jcc-confirm-bar" style="display: none;">
+                <span>Sensitive keyword detected — verify command before sending:</span>
+                <div style="display: flex; gap: 6px; margin-top: 6px;">
+                  <input type="text" id="txtJarvisConfirmEdit" class="jcc-input" style="flex: 1;" />
+                  <button id="btnJarvisConfirmSend" class="jcc-btn jcc-btn-neon">CONFIRM &amp; RUN</button>
+                  <button id="btnJarvisConfirmCancel" class="jcc-btn jcc-btn-danger">CANCEL</button>
+                </div>
+              </div>
+
+              <div class="jcc-composer">
+                <input type="text" id="txtJarvisQuery" class="jcc-input" placeholder="Command JARVIS (e.g., 'System health check karo', 'Calculate 18 * 42', 'Show top processes')..." />
+                <select id="selJarvisVerbosity" class="jcc-select" style="width: auto;">
+                  <option value="balanced">Balanced</option>
+                  <option value="concise">Concise</option>
+                  <option value="detailed">Detailed</option>
+                </select>
+                <button id="btnJarvisSendText" class="jcc-btn jcc-btn-neon">TRANSMIT</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Real-Time Telemetry & Activity Terminal -->
+          <div class="jcc-grid-bottom">
+            <!-- D. Live System Monitoring Panel -->
+            <div class="jcc-panel">
+              <div class="jcc-panel-title">
+                <span>LIVE SYSTEM TELEMETRY &amp; PROCESSES (REAL KERNEL METRICS)</span>
+                <span class="jcc-tag" id="jarvisNetStatus">NET: PROBING...</span>
+              </div>
+              <div class="jcc-vitals-row">
+                <div class="jcc-vital-box">
+                  <span class="jcc-label">CPU LOAD</span>
+                  <span id="jarvisCpuMeter" class="jcc-vital-num">--%</span>
+                </div>
+                <div class="jcc-vital-box">
+                  <span class="jcc-label">RAM USAGE</span>
+                  <span id="jarvisRamMeter" class="jcc-vital-num">--%</span>
+                </div>
+                <div class="jcc-vital-box">
+                  <span class="jcc-label">DISK FREE</span>
+                  <span id="jarvisDiskMeter" class="jcc-vital-num">-- GB</span>
+                </div>
+                <div class="jcc-vital-box">
+                  <span class="jcc-label">BATTERY</span>
+                  <span id="jarvisBatteryMeter" class="jcc-vital-num">--%</span>
+                </div>
+              </div>
+              <div id="jarvisProcsList" class="jcc-proc-list">Loading process vitals...</div>
+              <div id="jarvisAlertsContainer" class="jcc-alerts-box">Checking proactive watchdog...</div>
+            </div>
+
+            <!-- E. Real-Time Activity Terminal -->
+            <div class="jcc-panel">
+              <div class="jcc-panel-title">
+                <span>LIVE ACTIVITY &amp; SECURITY AUDIT TERMINAL</span>
+                <button id="btnRefreshJarvisActivity" class="jcc-btn jcc-btn-ghost">REFRESH</button>
+              </div>
+              <div id="jarvisActivityTerminal" class="jcc-terminal">
+                <div class="jcc-term-line">[BOOT] Initializing JARVIS Hacker-Style Command Center...</div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -1628,53 +1633,78 @@ Awaiting trigger for next offline continual learning cycle.
     </main>
   </div>
 
-  <!-- Voice Enrollment Modal Dialog -->
-  <div id="modalVoiceEnrollment" class="jarvis-modal-backdrop">
-    <div class="jarvis-modal-card">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-        <h4 style="margin: 0; font-size: 16px;">Biometric Voice Enrollment</h4>
-        <button id="btnCloseEnrollModal" style="background: none; border: none; font-size: 18px; cursor: pointer; color: var(--text-secondary);">&times;</button>
+  <!-- Biometric Voice Enrollment Modal (Scoped Dark Cyber Theme) -->
+  <div id="modalVoiceEnrollment" class="jarvis-modal-backdrop jcc-modal-theme">
+    <div class="jarvis-modal-card jcc-modal-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h4 style="margin: 0; font-size: 15px; color: #39FF88; font-family: monospace;">// BIOMETRIC VOICE ENROLLMENT ("ONLY MY VOICE")</h4>
+        <button id="btnCloseEnrollModal" style="background: none; border: none; font-size: 20px; cursor: pointer; color: #82958A;">&times;</button>
       </div>
-      <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 16px;">
-        To activate <strong>Only My Voice</strong> speaker verification, record 3 distinct phonetic calibration utterances. Speak clearly into your microphone.
+      <p style="font-size: 12px; color: #82958A; margin-bottom: 12px;">
+        Requires 3 live microphone recordings (&ge;1.5s each). Experimental 32-dim formant vectors are encrypted with AES-256-GCM. Never authorizes destructive actions alone.
       </p>
 
-      <!-- Step 1 -->
-      <div class="enrollment-step-card" id="stepCard1">
+      <div class="enrollment-step-card jcc-step" id="stepCard1">
         <div>
-          <div style="font-weight: 600; font-size: 13px;">Utterance 1: Wake Phrase</div>
-          <div style="font-size: 12px; color: var(--text-secondary);">"Hey Founders, verify my voice profile"</div>
-          <div id="stepFeedback1" style="font-size: 11px; margin-top: 4px; color: var(--text-muted);">Ready to record</div>
+          <div style="font-weight: 600; font-size: 13px; color: #E8F5ED;">Sample 1: Wake Phrase</div>
+          <div style="font-size: 11px; color: #00D9FF;">"Hey Founders, verify my voice profile"</div>
+          <div id="stepFeedback1" style="font-size: 11px; margin-top: 4px; color: #82958A;">Ready to capture from mic</div>
         </div>
-        <button id="btnRecordSample1" class="btn-secondary btn-sm">Record (3s)</button>
+        <button id="btnRecordSample1" class="jcc-btn jcc-btn-neon">RECORD (2.5s)</button>
       </div>
 
-      <!-- Step 2 -->
-      <div class="enrollment-step-card" id="stepCard2">
+      <div class="enrollment-step-card jcc-step" id="stepCard2">
         <div>
-          <div style="font-weight: 600; font-size: 13px;">Utterance 2: Motto & Phonemes</div>
-          <div style="font-size: 12px; color: var(--text-secondary);">"Intelligence Without Boundaries"</div>
-          <div id="stepFeedback2" style="font-size: 11px; margin-top: 4px; color: var(--text-muted);">Awaiting step 1</div>
+          <div style="font-weight: 600; font-size: 13px; color: #E8F5ED;">Sample 2: Identity Anchor</div>
+          <div style="font-size: 11px; color: #00D9FF;">"Intelligence Without Boundaries"</div>
+          <div id="stepFeedback2" style="font-size: 11px; margin-top: 4px; color: #82958A;">Awaiting sample 1</div>
         </div>
-        <button id="btnRecordSample2" class="btn-secondary btn-sm" disabled>Record (3s)</button>
+        <button id="btnRecordSample2" class="jcc-btn jcc-btn-neon" disabled>RECORD (2.5s)</button>
       </div>
 
-      <!-- Step 3 -->
-      <div class="enrollment-step-card" id="stepCard3">
+      <div class="enrollment-step-card jcc-step" id="stepCard3">
         <div>
-          <div style="font-weight: 600; font-size: 13px;">Utterance 3: Command Phrasing</div>
-          <div style="font-size: 12px; color: var(--text-secondary);">"Activate secure workstation assistant"</div>
-          <div id="stepFeedback3" style="font-size: 11px; margin-top: 4px; color: var(--text-muted);">Awaiting step 2</div>
+          <div style="font-weight: 600; font-size: 13px; color: #E8F5ED;">Sample 3: Command Cadence</div>
+          <div style="font-size: 11px; color: #00D9FF;">"Activate secure workstation assistant"</div>
+          <div id="stepFeedback3" style="font-size: 11px; margin-top: 4px; color: #82958A;">Awaiting sample 2</div>
         </div>
-        <button id="btnRecordSample3" class="btn-secondary btn-sm" disabled>Record (3s)</button>
+        <button id="btnRecordSample3" class="jcc-btn jcc-btn-neon" disabled>RECORD (2.5s)</button>
       </div>
 
-      <!-- Enrollment Actions -->
-      <div id="enrollQualityMsg" style="font-size: 12px; margin: 12px 0; min-height: 18px;"></div>
+      <div style="margin: 10px 0;">
+        <label style="font-size: 11px; color: #E8F5ED;">Verification Threshold: <span id="valJarvisThreshold">0.75</span></label>
+        <input type="range" id="rangeJarvisThreshold" min="0.60" max="0.90" step="0.01" value="0.75" style="width: 100%;" />
+        <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #82958A; margin-top: 6px;">
+          <input type="checkbox" id="chkJarvisAntiSpoof" checked />
+          <span>Enable Spectral Liveness / Anti-Spoofing Guard</span>
+        </label>
+      </div>
+
+      <div id="enrollQualityMsg" style="font-size: 12px; margin: 10px 0; min-height: 18px; color: #00D9FF;"></div>
       <div style="display: flex; justify-content: flex-end; gap: 10px;">
-        <button id="btnCancelEnrollModal" class="btn-secondary btn-sm">Cancel</button>
-        <button id="btnFinalizeEnrollment" class="btn-primary btn-sm" disabled>Generate & Encrypt Profile</button>
+        <button id="btnCancelEnrollModal" class="jcc-btn jcc-btn-ghost">CANCEL</button>
+        <button id="btnFinalizeEnrollment" class="jcc-btn jcc-btn-cyan" disabled>ENCRYPT &amp; ACTIVATE PROFILE</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Permission Settings & Tool Registry Modal -->
+  <div id="modalJarvisPermissions" class="jarvis-modal-backdrop jcc-modal-theme">
+    <div class="jarvis-modal-card jcc-modal-card" style="max-width: 720px; max-height: 85vh; overflow-y: auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h4 style="margin: 0; font-size: 15px; color: #00D9FF; font-family: monospace;">// PERMISSION SETTINGS, PROACTIVE RULES &amp; TOOL REGISTRY</h4>
+        <button id="btnClosePermissionModal" style="background: none; border: none; font-size: 20px; cursor: pointer; color: #82958A;">&times;</button>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; font-size: 12px;">
+        <label class="jcc-toggle"><input type="checkbox" id="chkProactiveEnabled" checked /> <span>Enable Proactive Guardian</span></label>
+        <label class="jcc-toggle"><input type="checkbox" id="chkQuietHoursEnabled" checked /> <span>Quiet Hours (22:00 - 08:00)</span></label>
+      </div>
+      <div style="margin-bottom: 14px; display: flex; gap: 8px;">
+        <button id="btnSaveJarvisProactive" class="jcc-btn jcc-btn-neon">SAVE PROACTIVE CONFIG</button>
+        <button id="btnResetJarvisEmergency" class="jcc-btn jcc-btn-cyan">RESET EMERGENCY STOP</button>
+      </div>
+      <div style="font-size: 12px; color: #39FF88; margin-bottom: 8px; font-family: monospace;">ALLOWLISTED PERSONAL COMPUTER TOOLS:</div>
+      <div id="jarvisToolRegistryList" style="display: flex; flex-direction: column; gap: 6px; font-size: 11px;"></div>
     </div>
   </div>
 

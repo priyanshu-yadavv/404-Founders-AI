@@ -148,5 +148,8 @@ logs/
 tmp/
 temp/
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
 *.sqlite3
+data/.jarvis_biometric.key

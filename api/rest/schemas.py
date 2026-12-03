@@ -1338,6 +1338,7 @@ class JarvisSynthesizeRequest(BaseModel):
     speed_factor: Optional[float] = 1.0
     pitch: Optional[float] = 1.0
     pitch_hz: Optional[float] = None
+    volume: Optional[float] = 0.85
     language: Optional[str] = None
 
 
@@ -1363,6 +1364,9 @@ class JarvisInteractRequest(BaseModel):
     session_id: Optional[str] = None
     transcript_hint: Optional[str] = None
     ticket_id: Optional[str] = None
+    voice_id: Optional[str] = "founders_calm"
+    speed: Optional[float] = None
+    verbosity: Optional[str] = "balanced"
     skip_wake_word: Optional[bool] = True
 
 
@@ -1443,3 +1447,32 @@ class ProactiveConfigUpdateRequest(BaseModel):
     cpu_threshold_pct: Optional[float] = None
     disk_threshold_gb: Optional[float] = None
     battery_threshold_pct: Optional[float] = None
+    min_alert_interval_seconds: Optional[int] = None
+    enabled_categories: Optional[List[str]] = None
+
+
+class JarvisStartStopRequest(BaseModel):
+    """Start or stop JARVIS listener."""
+    model_config = ConfigDict(extra="ignore")
+    session_id: Optional[str] = "default"
+    enable_wake_word: Optional[bool] = True
+
+
+class JarvisWakeWordConfigRequest(BaseModel):
+    """Update wake-word detector settings."""
+    model_config = ConfigDict(extra="ignore")
+    enabled: Optional[bool] = None
+    muted: Optional[bool] = None
+    sensitivity: Optional[float] = None
+    microphone_device_id: Optional[str] = None
+    wake_words: Optional[List[str]] = None
+
+
+class JarvisToolExecuteRequest(BaseModel):
+    """Execute an allowlisted JARVIS personal-computer tool."""
+    model_config = ConfigDict(extra="ignore")
+    tool_name: str
+    arguments: Dict[str, Any] = Field(default_factory=dict)
+    session_id: Optional[str] = "default"
+    ticket_id: Optional[str] = None
+    confirmed: bool = False

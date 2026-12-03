@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import asdict
 from datetime import datetime, timezone
 import json
+import os
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -162,6 +164,9 @@ from api.rest.schemas import (
     ProactiveAlertSchema,
     ProactiveAlertsResponse,
     ProactiveConfigUpdateRequest,
+    JarvisStartStopRequest,
+    JarvisWakeWordConfigRequest,
+    JarvisToolExecuteRequest,
 )
 from core.conversation_manager import (
     ActivityLogManager,
@@ -178,6 +183,7 @@ from neural_architecture.fusion.multimodal_fusion import MultimodalInput
 from infrastructure.gpu_cluster import ClusterCatalog
 from infrastructure.local import LocalHardwareInspector, LocalRuntimeManager
 from neural_architecture.inference import InferenceEngine
+from personal_ai.terminal.command_advisor import CommandRiskTier
 from security.auth import AuthManager, UserAccount
 from security.sanitization import inspect_prompt_safety, validate_shell_command
 from tokenizer import CustomBPETokenizer
@@ -194,6 +200,107 @@ def get_server_state(request: Request) -> Dict[str, Any]:
     services = initialize_runtime_services()
     request.app.state.services = services
     return services
+
+
+def _get_auth_mgr(services: Dict[str, Any]) -> AuthManager:
+    mgr = services.get("auth_manager")
+    if mgr is None:
+        mgr = AuthManager(services.get("db_manager"))
+        services["auth_manager"] = mgr
+    return mgr
+
+
+def _get_conversation_mgr(services: Dict[str, Any]) -> ConversationManager:
+    mgr = services.get("conversation_manager")
+    if mgr is None:
+        mgr = ConversationManager(services.get("db_manager"))
+        services["conversation_manager"] = mgr
+    return mgr
+
+
+def _get_settings_mgr(services: Dict[str, Any]) -> UserSettingsManager:
+    mgr = services.get("settings_manager")
+    if mgr is None:
+        mgr = UserSettingsManager(services.get("db_manager"))
+        services["settings_manager"] = mgr
+    return mgr
+
+
+def _get_activity_mgr(services: Dict[str, Any]) -> ActivityLogManager:
+    mgr = services.get("activity_manager")
+    if mgr is None:
+        mgr = ActivityLogManager(services.get("db_manager"))
+        services["activity_manager"] = mgr
+    return mgr
+
+
+def _get_jarvis_service(services: Dict[str, Any]):
+    svc = services.get("jarvis_service")
+    if svc is None:
+        from jarvis.service import JarvisService
+        svc = JarvisService.get_instance(
+            db_manager=services.get("db_manager"),
+            personal_ai_controller=services.get("personal_ai_controller"),
+            central_router=services.get("central_router"),
+        )
+        services["jarvis_service"] = svc
+    return svc
+
+
+def _get_current_user(
+    request: Request,
+    authorization: Optional[str] = Header(None),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> UserAccount:
+    """
+    Extract authenticated user from Authorization header or cookie.
+    Rejects explicitly supplied invalid/expired Bearer tokens with 401 Unauthorized.
+    Enforces mandatory token authentication when FOUNDERS_REQUIRE_AUTH=true.
+    """
+    auth_mgr = _get_auth_mgr(services)
+    token = None
+    explicit_auth_supplied = False
+    if authorization:
+        explicit_auth_supplied = True
+        parts = authorization.strip().split()
+        if len(parts) == 2 and parts[0].lower() == "bearer":
+            token = parts[1]
+        elif len(parts) == 1:
+            token = parts[0]
+    if not token and "founders_session" in request.cookies:
+        explicit_auth_supplied = True
+        token = request.cookies.get("founders_session")
+
+    if token:
+        user = auth_mgr.validate_session(token)
+        if user:
+            return user
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired session token.",
+        )
+
+    if explicit_auth_supplied or os.environ.get("FOUNDERS_REQUIRE_AUTH", "false").lower() == "true":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication token required.",
+        )
+
+    # Localhost single-operator convenience fallback only when auth is not strictly required
+    operator = auth_mgr.get_user_by_username("operator")
+    if operator:
+        return operator
+
+    return UserAccount(
+        id="USR-operator",
+        username="operator",
+        email="operator@404founders.local",
+        display_name="Lead Operator",
+        role="ADMIN",
+        is_active=True,
+        created_at="2026-01-01T00:00:00+00:00",
+        updated_at="2026-01-01T00:00:00+00:00",
+    )
 
 
 # -------------------------------------------------------------------------
@@ -276,16 +383,24 @@ async def get_telemetry() -> TelemetryResponse:
 async def get_phase_status() -> PhaseStatusResponse:
     """Returns active project roadmap phase and completed milestones."""
     return PhaseStatusResponse(
-        current_phase="Phase 05 — Training Infrastructure & GPU Cluster Architecture",
-        current_phase_status="Implementation Complete (104/104 tests passing) — Localhost Testing Ready",
+        current_phase="Phase 13 — JARVIS-Style Conversational Assistant",
+        current_phase_status="Integrated Prototype & Verification Ready",
         completed_phases=[
-            "Phase 01 — Environment & Hardware Assessment (Commit: 0215368)",
-            "Phase 02 — Project Architecture & Workspace Design (Commit: 26ff5c6)",
-            "Phase 03 — Core AI Foundation Development (Commits: ea2577f, 62e5a70)",
-            "Phase 04 — Custom BPE Tokenizer & Data Pipeline (Commit: 3c76fa7)",
-            "Phase 05 — Training Infrastructure & GPU Cluster Architecture (Commit: 48f237b)",
+            "Phase 01 — Environment & Hardware Assessment",
+            "Phase 02 — Project Architecture & Workspace Design",
+            "Phase 03 — Core AI Foundation Development (Random-Weight Baseline)",
+            "Phase 04 — Custom BPE Tokenizer & Data Pipeline",
+            "Phase 05 — Training Infrastructure & GPU Cluster Architecture",
+            "Phase 06 — Foundation Model Pretraining (Pipeline & Pilot Verified)",
+            "Phase 07 — Modular Intelligence Modules (12 Deterministic Engines)",
+            "Phase 08 — Multimodal Intelligence",
+            "Phase 09 — Advanced Memory & Learning Architecture",
+            "Phase 10 — Personal AI Integration",
+            "Phase 11 — API, Frontend & Deployment",
+            "Phase 12 — Testing, Optimization & Release",
+            "Phase 13 — JARVIS-Style Conversational Assistant",
         ],
-        last_updated="2026-11-06T21:48:55+05:30",
+        last_updated=datetime.now(timezone.utc).isoformat(),
     )
 
 
@@ -2109,6 +2224,7 @@ async def get_top_processes(
 )
 async def terminate_process(
     req: ProcessTerminateRequest,
+    current_user: UserAccount = Depends(_get_current_user),
     services: Dict[str, Any] = Depends(get_server_state),
 ) -> ProcessTerminateResponse:
     pai = _get_pai(services)
@@ -2131,16 +2247,30 @@ async def terminate_process(
             detail=f"Termination of PID {req.pid} requires operator approval ticket: {ticket.ticket_id}",
         )
 
-    is_valid, msg = pai.approval_mgr.consume_ticket(req.ticket_id)
-    if not is_valid:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"Invalid or expired ticket: {msg}")
+    if req.pid == os.getpid():
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Termination of the active API host process itself is blocked.",
+        )
 
-    pai.audit.record_event(
+    try:
+        pai.approval_mgr.consume_ticket(req.ticket_id, tool_name="process_monitor.terminate")
+    except SecurityViolationError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"Invalid or expired ticket: {e}")
+
+    try:
+        os.kill(req.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Process PID {req.pid} no longer exists.")
+    except PermissionError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"OS permission denied terminating PID {req.pid}: {e}")
+
+    pai.audit.log_event(
         user_id=req.user_id,
-        tool_name="process_monitor.terminate",
-        risk_tier="destructive",
-        action_summary=f"Terminated process '{target.name}' (PID {req.pid}) with ticket {req.ticket_id}",
-        status="success",
+        action="process_monitor.terminate",
+        details={"pid": req.pid, "name": target.name, "ticket_id": req.ticket_id},
     )
     return ProcessTerminateResponse(
         pid=req.pid,
@@ -2274,6 +2404,7 @@ async def get_app_status(
 )
 async def launch_app(
     req: AppLaunchRequest,
+    current_user: UserAccount = Depends(_get_current_user),
     services: Dict[str, Any] = Depends(get_server_state),
 ) -> AppLaunchResponse:
     pai = _get_pai(services)
@@ -2539,6 +2670,7 @@ async def list_pending_approvals(
 async def decide_approval_ticket(
     ticket_id: str,
     req: ApprovalDecisionRequest,
+    current_user: UserAccount = Depends(_get_current_user),
     services: Dict[str, Any] = Depends(get_server_state),
 ) -> ApprovalTicketSchema:
     mgr = _get_approval_mgr(services)
@@ -2604,6 +2736,7 @@ async def get_audit_logs(
 )
 async def trigger_emergency_shutdown(
     req: EmergencyShutdownRequest,
+    current_user: UserAccount = Depends(_get_current_user),
     services: Dict[str, Any] = Depends(get_server_state),
 ) -> EmergencyShutdownResponse:
     ctrl = _get_emergency_ctrl(services)
@@ -2623,6 +2756,7 @@ async def trigger_emergency_shutdown(
     summary="Reset emergency kill switch to re-enable agent operations",
 )
 async def reset_emergency_shutdown(
+    current_user: UserAccount = Depends(_get_current_user),
     services: Dict[str, Any] = Depends(get_server_state),
 ) -> EmergencyShutdownResponse:
     ctrl = _get_emergency_ctrl(services)
@@ -2639,89 +2773,6 @@ async def reset_emergency_shutdown(
 # =============================================================================
 # PHASE 11 — AUTHENTICATION, SESSIONS, CONVERSATIONS, SETTINGS & ACTIVITY
 # =============================================================================
-
-def _get_auth_mgr(services: Dict[str, Any]) -> AuthManager:
-    mgr = services.get("auth_manager")
-    if mgr is None:
-        mgr = AuthManager(services.get("db_manager"))
-        services["auth_manager"] = mgr
-    return mgr
-
-
-def _get_conversation_mgr(services: Dict[str, Any]) -> ConversationManager:
-    mgr = services.get("conversation_manager")
-    if mgr is None:
-        mgr = ConversationManager(services.get("db_manager"))
-        services["conversation_manager"] = mgr
-    return mgr
-
-
-def _get_settings_mgr(services: Dict[str, Any]) -> UserSettingsManager:
-    mgr = services.get("settings_manager")
-    if mgr is None:
-        mgr = UserSettingsManager(services.get("db_manager"))
-        services["settings_manager"] = mgr
-    return mgr
-
-
-def _get_activity_mgr(services: Dict[str, Any]) -> ActivityLogManager:
-    mgr = services.get("activity_manager")
-    if mgr is None:
-        mgr = ActivityLogManager(services.get("db_manager"))
-        services["activity_manager"] = mgr
-    return mgr
-
-
-def _get_jarvis_service(services: Dict[str, Any]):
-    svc = services.get("jarvis_service")
-    if svc is None:
-        from jarvis.service import JarvisService
-        svc = JarvisService.get_instance(
-            db_manager=services.get("db_manager"),
-            personal_ai_controller=services.get("personal_ai_controller"),
-        )
-        services["jarvis_service"] = svc
-    return svc
-
-
-def _get_current_user(
-    request: Request,
-    authorization: Optional[str] = Header(None),
-    services: Dict[str, Any] = Depends(get_server_state),
-) -> UserAccount:
-    """Extract authenticated user from Authorization header or cookie, with fallback to default operator."""
-    auth_mgr = _get_auth_mgr(services)
-    token = None
-    if authorization:
-        parts = authorization.strip().split()
-        if len(parts) == 2 and parts[0].lower() == "bearer":
-            token = parts[1]
-        elif len(parts) == 1:
-            token = parts[0]
-    if not token and "founders_session" in request.cookies:
-        token = request.cookies.get("founders_session")
-
-    if token:
-        user = auth_mgr.validate_session(token)
-        if user:
-            return user
-
-    # Fallback to default operator account
-    operator = auth_mgr.get_user_by_username("operator")
-    if operator:
-        return operator
-
-    return UserAccount(
-        id="USR-operator",
-        username="operator",
-        email="operator@404founders.local",
-        display_name="Lead Operator",
-        role="ADMIN",
-        is_active=True,
-        created_at="2026-01-01T00:00:00+00:00",
-        updated_at="2026-01-01T00:00:00+00:00",
-    )
-
 
 # -----------------------------------------------------------------------------
 # 1. User Authentication & Session Endpoints
@@ -3555,6 +3606,7 @@ async def verify_speaker(
 )
 async def transcribe_speech(
     payload: JarvisTranscribeRequest,
+    current_user: UserAccount = Depends(_get_current_user),
     services: Dict[str, Any] = Depends(get_server_state),
 ) -> JarvisTranscribeResponse:
     jarvis_svc = _get_jarvis_service(services)
@@ -3567,8 +3619,9 @@ async def transcribe_speech(
         )
     result = jarvis_svc.stt.transcribe(
         audio_bytes=audio_bytes,
-        sample_rate=payload.sample_rate,
+        sample_rate=payload.sample_rate or 16000,
         language_hint=payload.language_hint,
+        context_transcription_hint=payload.context_hint,
     )
     return JarvisTranscribeResponse(
         text=result.text,
@@ -3586,20 +3639,27 @@ async def transcribe_speech(
 )
 async def synthesize_speech(
     payload: JarvisSynthesizeRequest,
+    current_user: UserAccount = Depends(_get_current_user),
     services: Dict[str, Any] = Depends(get_server_state),
 ) -> JarvisSynthesizeResponse:
     jarvis_svc = _get_jarvis_service(services)
     output = jarvis_svc.tts.synthesize(
         text=payload.text,
-        voice_id=payload.voice_id,
-        speed=payload.speed,
+        voice_id=payload.voice_id or "founders_calm",
+        speed=payload.speed or payload.speed_factor or 1.0,
         pitch=payload.pitch,
+        pitch_hz=payload.pitch_hz,
+        volume=payload.volume,
+        language=payload.language,
     )
     return JarvisSynthesizeResponse(
         audio_base64=output.audio_base64,
+        audio_base64_uri=output.audio_base64_uri,
         audio_format=output.audio_format,
         duration_seconds=output.duration_seconds,
         voice_id=output.voice_id,
+        text=output.text,
+        language=output.language,
     )
 
 
@@ -3618,6 +3678,8 @@ async def interact_with_jarvis(
     jarvis_svc = _get_jarvis_service(services)
     user_id = payload.user_id or current_user.id
     session_id = payload.session_id
+    text_msg = payload.text_input or payload.query
+    transcript_hint = payload.transcript_hint or text_msg
 
     if payload.audio_base64:
         try:
@@ -3631,38 +3693,53 @@ async def interact_with_jarvis(
             user_id=user_id,
             audio_bytes=audio_bytes,
             session_id=session_id,
-            transcript_hint=payload.text_input,
-            skip_wake_word_check=payload.skip_wake_word,
+            transcript_hint=transcript_hint,
+            skip_wake_word_check=bool(payload.skip_wake_word),
+            voice_id=payload.voice_id or "founders_calm",
         )
-    elif payload.text_input:
+    elif text_msg:
         turn_res = jarvis_svc.process_text_turn(
             user_id=user_id,
-            query=payload.text_input,
+            query=text_msg,
             session_id=session_id,
+            voice_id=payload.voice_id or "founders_calm",
+            verbosity=payload.verbosity or "balanced",
+            speed=payload.speed,
         )
     else:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Either text_input or audio_base64 must be provided",
+            detail="Either text_input, query, or audio_base64 must be provided",
         )
+
+    reply_txt = turn_res.get("assistant_reply") or turn_res.get("assistant_response") or turn_res.get("message") or ""
+    audio_b64 = turn_res.get("audio_base64")
+    if not audio_b64 and turn_res.get("audio_base64_uri", "").startswith("data:audio/wav;base64,"):
+        audio_b64 = turn_res["audio_base64_uri"].split(",", 1)[1]
 
     latency_ms = round((time.time() - t0) * 1000, 2)
     return JarvisInteractResponse(
         session_id=turn_res.get("session_id", session_id or "default"),
         user_id=user_id,
         state=turn_res.get("state", "STANDBY"),
-        user_transcript=turn_res.get("transcript", payload.text_input or ""),
-        assistant_reply=turn_res.get("assistant_reply", ""),
-        detected_language=turn_res.get("language", "en"),
+        is_authenticated=bool(turn_res.get("is_authenticated", False)),
+        user_query=turn_res.get("user_query", text_msg or ""),
+        user_transcript=turn_res.get("transcript", transcript_hint or ""),
+        assistant_response=reply_txt,
+        assistant_reply=reply_txt,
+        detected_language=turn_res.get("detected_language") or turn_res.get("language") or "en",
         tool_called=turn_res.get("tool_called"),
         tool_status=turn_res.get("tool_status"),
         tool_result=turn_res.get("tool_result"),
-        audio_base64=turn_res.get("audio_base64"),
-        audio_format="audio/wav" if turn_res.get("audio_base64") else None,
-        requires_ticket=turn_res.get("requires_ticket", False),
+        tool_execution=turn_res.get("tool_execution"),
+        audio_base64=audio_b64,
+        audio_format="audio/wav" if audio_b64 else None,
+        audio=turn_res.get("audio"),
+        requires_ticket=bool(turn_res.get("requires_ticket", False)),
         required_permission=turn_res.get("required_permission"),
         ticket_request_id=turn_res.get("ticket_request_id"),
         latency_ms=latency_ms,
+        timestamp=turn_res.get("timestamp"),
     )
 
 
@@ -3674,6 +3751,7 @@ async def interact_with_jarvis(
 )
 async def interrupt_jarvis(
     payload: JarvisInterruptRequest,
+    current_user: UserAccount = Depends(_get_current_user),
     services: Dict[str, Any] = Depends(get_server_state),
 ) -> JarvisInterruptResponse:
     jarvis_svc = _get_jarvis_service(services)
@@ -3693,6 +3771,7 @@ async def interrupt_jarvis(
 )
 async def get_jarvis_state(
     session_id: Optional[str] = None,
+    current_user: UserAccount = Depends(_get_current_user),
     services: Dict[str, Any] = Depends(get_server_state),
 ) -> Dict[str, Any]:
     jarvis_svc = _get_jarvis_service(services)
@@ -3708,12 +3787,265 @@ async def get_jarvis_state(
 
 
 @router.get(
+    "/api/v1/jarvis/status",
+    tags=["JARVIS Assistant"],
+    summary="Get comprehensive JARVIS assistant, wake-word, speech, and biometric status",
+)
+async def get_jarvis_full_status(
+    session_id: Optional[str] = None,
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    jarvis_svc = _get_jarvis_service(services)
+    return jarvis_svc.get_assistant_status(user_id=current_user.id, session_id=session_id or "default")
+
+
+@router.post(
+    "/api/v1/jarvis/start",
+    tags=["JARVIS Assistant"],
+    summary="Start JARVIS assistant and wake-word listener",
+)
+async def start_jarvis_assistant(
+    payload: JarvisStartStopRequest = JarvisStartStopRequest(),
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    jarvis_svc = _get_jarvis_service(services)
+    try:
+        return jarvis_svc.start_assistant(
+            session_id=payload.session_id or "default",
+            user_id=current_user.id,
+            enable_wake_word=bool(payload.enable_wake_word),
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+
+
+@router.post(
+    "/api/v1/jarvis/stop",
+    tags=["JARVIS Assistant"],
+    summary="Stop JARVIS assistant and pause active listening/speech",
+)
+async def stop_jarvis_assistant(
+    payload: JarvisStartStopRequest = JarvisStartStopRequest(),
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    jarvis_svc = _get_jarvis_service(services)
+    return jarvis_svc.stop_assistant(session_id=payload.session_id or "default", user_id=current_user.id)
+
+
+@router.post(
+    "/api/v1/jarvis/wake-word/config",
+    tags=["JARVIS Assistant"],
+    summary="Configure wake-word detector settings (sensitivity, mute, microphone device)",
+)
+async def configure_jarvis_wake_word(
+    payload: JarvisWakeWordConfigRequest,
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    jarvis_svc = _get_jarvis_service(services)
+    det = jarvis_svc.wake_detector
+    if payload.enabled is not None:
+        det.enable() if payload.enabled else det.disable()
+    if payload.muted is not None:
+        det.mute() if payload.muted else det.unmute()
+    if payload.sensitivity is not None:
+        det.set_sensitivity(payload.sensitivity)
+    if payload.microphone_device_id is not None:
+        det.set_microphone_device(payload.microphone_device_id)
+    if payload.wake_words is not None and len(payload.wake_words) > 0:
+        det.wake_words = [w.lower().strip() for w in payload.wake_words if w.strip()]
+    return {"status": "UPDATED", "wake_word": det.get_status()}
+
+
+@router.get(
+    "/api/v1/jarvis/history",
+    tags=["JARVIS Assistant"],
+    summary="Retrieve JARVIS conversation turn history",
+)
+async def get_jarvis_history(
+    session_id: Optional[str] = None,
+    limit: int = Query(50, ge=1, le=200),
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    jarvis_svc = _get_jarvis_service(services)
+    turns = jarvis_svc.get_conversation_history(session_id=session_id, limit=limit)
+    return {"total": len(turns), "turns": turns}
+
+
+@router.delete(
+    "/api/v1/jarvis/history",
+    tags=["JARVIS Assistant"],
+    summary="Clear stored JARVIS conversation history",
+)
+async def clear_jarvis_history(
+    session_id: Optional[str] = None,
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    jarvis_svc = _get_jarvis_service(services)
+    cleared = jarvis_svc.clear_conversation_history(session_id=session_id)
+    return {"status": "CLEARED", "cleared_turns": cleared}
+
+
+@router.get(
+    "/api/v1/jarvis/tools",
+    tags=["JARVIS Assistant"],
+    summary="List structured personal computer tools registered in JARVIS",
+)
+async def list_jarvis_tools(
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    jarvis_svc = _get_jarvis_service(services)
+    tools = jarvis_svc.list_tools()
+    return {"total": len(tools), "tools": tools}
+
+
+@router.post(
+    "/api/v1/jarvis/tools/execute",
+    tags=["JARVIS Assistant"],
+    summary="Execute an allowlisted JARVIS tool with 5-tier permission enforcement",
+)
+async def execute_jarvis_tool(
+    payload: JarvisToolExecuteRequest,
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    jarvis_svc = _get_jarvis_service(services)
+    try:
+        res = jarvis_svc.execute_tool(
+            tool_name=payload.tool_name,
+            arguments=payload.arguments,
+            user_id=current_user.id,
+            session_id=payload.session_id,
+            ticket_id=payload.ticket_id,
+            confirmed=payload.confirmed,
+        )
+        return {
+            "tool_name": res.tool_name,
+            "status": res.status,
+            "risk_tier": res.risk_tier,
+            "requires_approval": res.requires_approval,
+            "ticket_id": res.ticket_id,
+            "summary": res.output_summary,
+            "explanation_en": res.conversational_explanation_en,
+            "explanation_hi": res.conversational_explanation_hi,
+            "payload": res.raw_payload,
+        }
+    except SecurityViolationError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post(
+    "/api/v1/jarvis/approvals/{ticket_id}/decision",
+    response_model=ApprovalTicketSchema,
+    tags=["JARVIS Assistant"],
+    summary="Approve or reject a pending JARVIS tool approval ticket",
+)
+async def decide_jarvis_approval(
+    ticket_id: str,
+    req: ApprovalDecisionRequest,
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> ApprovalTicketSchema:
+    jarvis_svc = _get_jarvis_service(services)
+    try:
+        t = jarvis_svc.pai_controller.approval_mgr.decide_ticket(
+            ticket_id=ticket_id,
+            approved=req.approved,
+            decided_by=req.decided_by or current_user.username,
+            reason=req.reason,
+        )
+        jarvis_svc._record_voice_audit(
+            current_user.id,
+            "TOOL_APPROVAL_DECISION",
+            t.status.value,
+            f"Ticket {ticket_id}: {req.reason or 'operator decision'}",
+        )
+        return ApprovalTicketSchema(
+            ticket_id=t.ticket_id,
+            tool_name=t.tool_name,
+            action_summary=t.action_summary,
+            risk_tier=t.risk_tier.value,
+            parameters=t.parameters,
+            created_at=t.created_at,
+            expires_at=t.expires_at,
+            status=t.status.value,
+            decision_reason=t.decision_reason,
+            decided_by=t.decided_by,
+        )
+    except KeyError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except SecurityViolationError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.get(
+    "/api/v1/jarvis/activity",
+    tags=["JARVIS Assistant"],
+    summary="Retrieve unified JARVIS activity log (voice, wake-word, biometrics, tools, alerts)",
+)
+async def get_jarvis_activity(
+    limit: int = Query(50, ge=1, le=200),
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    jarvis_svc = _get_jarvis_service(services)
+    db_logs = jarvis_svc.get_activity_logs(limit=limit)
+    ww_events = jarvis_svc.wake_detector.get_recent_events(limit=20)
+    return {
+        "total": len(db_logs),
+        "audit_logs": db_logs,
+        "wake_word_events": ww_events,
+    }
+
+
+@router.post(
+    "/api/v1/jarvis/emergency-stop",
+    tags=["JARVIS Assistant"],
+    summary="Immediately stop JARVIS audio, wake-word listener, and revoke pending tickets",
+)
+async def jarvis_emergency_stop(
+    req: EmergencyShutdownRequest = EmergencyShutdownRequest(),
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    jarvis_svc = _get_jarvis_service(services)
+    return jarvis_svc.trigger_emergency_stop(
+        triggered_by=req.triggered_by or current_user.username,
+        reason=req.reason,
+    )
+
+
+@router.post(
+    "/api/v1/jarvis/emergency-reset",
+    tags=["JARVIS Assistant"],
+    summary="Clear JARVIS emergency stop state and restore standby",
+)
+async def jarvis_emergency_reset(
+    current_user: UserAccount = Depends(_get_current_user),
+    services: Dict[str, Any] = Depends(get_server_state),
+) -> Dict[str, Any]:
+    jarvis_svc = _get_jarvis_service(services)
+    return jarvis_svc.reset_emergency_stop(authorized_by=current_user.username)
+
+
+@router.get(
     "/api/v1/jarvis/proactive/alerts",
     response_model=ProactiveAlertsResponse,
     tags=["JARVIS Assistant"],
     summary="Retrieve current proactive hardware vitals alerts",
 )
 async def get_proactive_alerts(
+    current_user: UserAccount = Depends(_get_current_user),
     services: Dict[str, Any] = Depends(get_server_state),
 ) -> ProactiveAlertsResponse:
     jarvis_svc = _get_jarvis_service(services)
@@ -3734,6 +4066,7 @@ async def get_proactive_alerts(
             )
             for a in alerts
         ],
+        total_count=len(alerts),
         total=len(alerts),
         quiet_hours_active=is_quiet,
     )
@@ -3742,16 +4075,19 @@ async def get_proactive_alerts(
 @router.post(
     "/api/v1/jarvis/proactive/config",
     tags=["JARVIS Assistant"],
-    summary="Update proactive system monitoring thresholds and quiet hours",
+    summary="Update proactive system monitoring thresholds, categories, and quiet hours",
 )
 async def update_proactive_config(
     payload: ProactiveConfigUpdateRequest,
+    current_user: UserAccount = Depends(_get_current_user),
     services: Dict[str, Any] = Depends(get_server_state),
 ) -> Dict[str, Any]:
     jarvis_svc = _get_jarvis_service(services)
     cfg = jarvis_svc.proactive_engine.config
     if payload.enabled is not None:
         cfg.enabled = payload.enabled
+    if payload.quiet_hours_enabled is not None:
+        cfg.quiet_hours_enabled = payload.quiet_hours_enabled
     if payload.quiet_hours_start is not None:
         cfg.quiet_hours_start = payload.quiet_hours_start
     if payload.quiet_hours_end is not None:
@@ -3764,17 +4100,26 @@ async def update_proactive_config(
         cfg.disk_threshold_gb = payload.disk_threshold_gb
     if payload.battery_threshold_pct is not None:
         cfg.battery_threshold_pct = payload.battery_threshold_pct
+    if payload.min_alert_interval_seconds is not None:
+        cfg.min_alert_interval_seconds = max(5, int(payload.min_alert_interval_seconds))
+    if payload.enabled_categories is not None:
+        cfg.enabled_categories = list(payload.enabled_categories)
+
+    jarvis_svc.persist_proactive_config(current_user.id)
 
     return {
         "status": "UPDATED",
         "config": {
             "enabled": cfg.enabled,
+            "quiet_hours_enabled": cfg.quiet_hours_enabled,
             "quiet_hours_start": cfg.quiet_hours_start,
             "quiet_hours_end": cfg.quiet_hours_end,
             "cpu_threshold_pct": cfg.cpu_threshold_pct,
             "ram_threshold_pct": cfg.ram_threshold_pct,
             "disk_threshold_gb": cfg.disk_threshold_gb,
             "battery_threshold_pct": cfg.battery_threshold_pct,
+            "min_alert_interval_seconds": cfg.min_alert_interval_seconds,
+            "enabled_categories": list(cfg.enabled_categories),
         },
     }
 
@@ -3786,6 +4131,7 @@ async def update_proactive_config(
 )
 async def dismiss_proactive_alert(
     alert_id: str = Query(...),
+    current_user: UserAccount = Depends(_get_current_user),
     services: Dict[str, Any] = Depends(get_server_state),
 ) -> Dict[str, Any]:
     jarvis_svc = _get_jarvis_service(services)
