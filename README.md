@@ -150,10 +150,10 @@ The system operates across two core modes:
 │   ├── proactive.py          # Proactive background hardware vitals guardian
 │   ├── conversation_engine.py# State machine, turns, anaphora, barge-in interrupt
 │   └── service.py            # Unified singleton JARVIS service orchestrator
-├── frontend/                 # Client interfaces (Warm Neutral design system #F4F0E8)
-├── scripts/                  # Developer CLI tools (system, gpu, env, storage, tokenizer, training, intelligence, jarvis)
-├── tests/                    # 349 automated tests covering all 13 phases (100% pass)
-└── docs/                     # 53 exhaustive technical architecture & security manuals
+├── frontend/                 # Client interfaces (Warm Neutral design system #F4F0E8; 12 UI view panels)
+├── scripts/                  # Developer CLI tools (system, gpu, env, storage, tokenizer, training, intelligence)
+├── tests/                    # 349 collected automated tests across 15 test directories (100% pass)
+└── docs/                     # 72 technical architecture, operational, and security manuals
 ```
 
 ---
@@ -539,21 +539,23 @@ flowchart TD
 
 ## 13. Development Roadmap & Phase Status
 
-| Phase | Phase Name | Status |
+> **Verification Audit Status (2026-12-02):** All 349 tests pass on CPU and architecture scaffolding across Phases 01–13 is in place. Note the following verified boundaries: (1) `NeuralCore` runs with random initialization (`training_runs/` contains 15-step synthetic pilot smoke runs of 1,920 tokens only — no converged foundation checkpoint exists yet); (2) Phase 07 Intelligence Engines are deterministic AST/symbolic/heuristic engines; (3) Phase 13 voice biometrics & STT/TTS are experimental prototypes relying on handcrafted 32-dim spectral features and formant tones (plus browser Web Speech API for transcription hints); (4) `frontend/` implements Warm Neutral Minimalism (`#F4F0E8`), not a Hacker-Style Command Center theme; (5) several REST/UI bugs exist prior to hardening (tracked in [`PHASE_STATUS.md`](PHASE_STATUS.md)).
+
+| Phase | Phase Name | Verified Status |
 |---|---|---|
 | **Phase 01** | Environment & Hardware Assessment | **Completed** |
 | **Phase 02** | Project Architecture & Workspace Design | **Completed** |
-| **Phase 03** | Core AI Foundation Development | **Completed** |
+| **Phase 03** | Core AI Foundation Development | **Completed (Random-Weight Baseline)** |
 | **Phase 04** | Custom BPE Tokenizer & Data Pipeline | **Completed** |
-| **Phase 05** | Training Infrastructure & GPU Cluster Architecture | **Completed** |
-| **Phase 06** | Foundation Model Pretraining from Random Initialization | **Completed** |
-| **Phase 07** | Modular Intelligence Modules | **Completed** |
-| **Phase 08** | Multimodal Intelligence & Cross-Modal Fusion | **Completed** |
+| **Phase 05** | Training Infrastructure & GPU Cluster Architecture | **Completed (Cluster Target Specs)** |
+| **Phase 06** | Foundation Model Pretraining from Random Initialization | **Completed (Pipeline & 15-Step Smoke Pilot Only)** |
+| **Phase 07** | Modular Intelligence Modules | **Completed (Deterministic / Rule-Based Engines)** |
+| **Phase 08** | Multimodal Intelligence & Cross-Modal Fusion | **Completed (Prototype Acoustic/Formant Speech)** |
 | **Phase 09** | Advanced Memory & Controlled Learning Architecture | **Completed** |
-| **Phase 10** | Personal AI Integration | **Completed** |
-| **Phase 11** | API, Frontend & Deployment | **Completed** |
+| **Phase 10** | Personal AI Integration | **Partial (Core Verified; REST App/Terminate Bugs)** |
+| **Phase 11** | API, Frontend & Deployment | **Completed (Warm Neutral UI; gRPC Contracts Only)** |
 | **Phase 12** | **Testing, Optimization & Release** | **Completed** |
-| **Phase 13** | **JARVIS-Style Conversational Assistant** | **Completed (Review Pending)** |
+| **Phase 13** | **JARVIS-Style Conversational Assistant** | **Prototype (Audit Remediation Required)** |
 
 ---
 
@@ -580,15 +582,15 @@ python3 -m uvicorn api.rest.app:app --host 127.0.0.1 --port 8000
 - **Health Check:** [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
 - **Interactive OpenAPI Documentation:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 - **ReDoc API Documentation:** [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
-- **WebSocket Streaming Gateway:** `ws://127.0.0.1:8000/ws/v1/stream` & `ws://127.0.0.1:8000/ws/v1/chat`
+- **WebSocket Streaming Gateway:** `ws://127.0.0.1:8000/ws/v1/stream`, `ws://127.0.0.1:8000/ws/v1/chat`, & `ws://127.0.0.1:8000/ws/v1/jarvis`
 
 #### Step 2: Launch Frontend Testing Dashboard
 ```bash
-# Start frontend on http://localhost:5173
+# Start frontend on http://127.0.0.1:5173
 node frontend/server.js
 ```
-- **Local Dashboard:** [http://localhost:5173](http://localhost:5173)
-- **Features:** Warm neutral design, 9 unified workspaces, Live token streaming over WebSocket/SSE, Web Speech API speech-to-text, message copy/edit/regenerate, settings & session management, and task & activity history ledger.
+- **Local Dashboard:** [http://127.0.0.1:5173](http://127.0.0.1:5173) (or [http://localhost:5173](http://localhost:5173))
+- **Features:** Warm Neutral design (`#F4F0E8`), 12 workspace views (`#view-intelligence` through `#view-jarvis`), Live token streaming over WebSocket/SSE, Web Speech API integration, message copy/edit/regenerate, settings & session management, and task & activity history ledger.
 
 ---
 
